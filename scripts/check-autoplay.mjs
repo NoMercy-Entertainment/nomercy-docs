@@ -1,6 +1,6 @@
 // Fails when an example starts playback on its own without a way to stop it.
 //
-// Stoney's rule (2026-09-29): no autoplay unless the reader can start and
+// Decision (2026-09-29): no autoplay unless the reader can start and
 // stop the player. An example "starts on its own" when its config sets
 // `autoPlay: true`, or when its `onReady` calls `item(..., { autoplay: true })`
 // (that runs at load, not on a click). It "can be stopped" when its config

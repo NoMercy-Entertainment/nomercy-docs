@@ -660,7 +660,7 @@ export function remarkSnippet() {
       // The player, then the code. The steps above already taught each part;
       // the reader wants the result straight under the heading, and the
       // complete program below it to copy. Code first pushed the player to
-      // the bottom of a long listing (Stoney, 2026-09-29).
+      // the bottom of a long listing (decision 2026-09-29).
       replacements.push({ parent, index, nodes: [playerElement, codeNode] });
     }
 
