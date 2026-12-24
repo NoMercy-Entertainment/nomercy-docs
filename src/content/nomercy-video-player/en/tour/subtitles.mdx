@@ -3,7 +3,7 @@ title: 'Subtitles'
 description: 'How a subtitle track is chosen, how the cue text gets painted, and how the choice carries to the next item.'
 ---
 
-{/* Source: packages/player-web/nomercy-player-core/src/core/mixins/media-tracks.ts, packages/player-web/nomercy-video-player/src/index.ts, packages/player-web/nomercy-video-player/src/player/track-language-memory.ts, packages/player-web/nomercy-video-player/src/plugins/subtitle-overlay/index.ts, packages/player-web/nomercy-video-player/src/plugins/octopus/index.ts */}
+{/* Source: packages/player-web/nomercy-player-core/src/core/mixins/media-tracks.ts, packages/player-web/nomercy-video-player/src/index.ts, packages/player-web/nomercy-video-player/src/player/track-language-memory.ts, packages/player-web/nomercy-video-player/src/plugins/subtitle-overlay/index.ts, packages/player-web/nomercy-video-player/src/plugins/ass-subtitles/index.ts */}
 
 # Subtitles
 
@@ -60,18 +60,18 @@ Two renderers ship with the player, and they split on the file's extension.
 [Subtitle Overlay](/nomercy-video-player/plugins-adapters/subtitle-overlay) builds a positioned DOM tree above the video and puts the cue text in it.
 That covers WebVTT sidecar files and the text tracks a stream carries.
 
-[Octopus](/nomercy-video-player/plugins-adapters/octopus) hands the file to libass, which reproduces the typesetting, positioning and fonts the file describes.
-It claims a track only when the resolved extension is `str ass` or `str ssa`, and tears itself down for anything else.
+[ASS Subtitles](/nomercy-video-player/plugins-adapters/ass-subtitles) hands the file to libass, which reproduces the typesetting, positioning and fonts the file describes.
+It claims a track only when the resolved extension is `str ass` or `str ssa`, and clears its layer for anything else.
 
 The split has a sharp edge.
 Register only the overlay, and an `str .ass` track selects correctly and shows nothing: the file has no `str WEBVTT` header, so it parses to zero cues.
-Register only Octopus, and a `str .vtt` track does the same.
+Register only the ASS plugin, and a `str .vtt` track does the same.
 
 Register both when your library holds both formats.
 They never double up, because each one stands down for what the other claims.
 
-Neither is an extra install.
-The libass build Octopus loads arrives as a dependency of the player, and is imported the first time an ASS track is selected.
+The overlay comes with the player.
+The ASS plugin needs its renderer installed next to the player, see [Install](/nomercy-video-player/plugins-adapters/ass-subtitles#install).
 
 ## What is remembered is a language, never a position
 
@@ -146,7 +146,7 @@ player.subtitleStyle({ fontSize: 120, edgeStyle: 'dropShadow' });
 ```
 
 The overlay listens for that event and repaints every cue already on screen.
-Octopus does not listen for it, because an ASS file carries its own styling and that is the reason to reach for the format.
+ASS and SSA keep the styling and text size of their script, so `subtitleStyle()` leaves them as they are. [Text size](/nomercy-video-player/plugins-adapters/ass-subtitles#text-size) shows how to scale them.
 
 The style lives in memory for the life of the player.
 [Adapter: Subtitle Style Store](/nomercy-video-player/plugins-adapters/adapter-subtitle-style-store) is the contract for keeping it, and the shipped implementation writes it through that same storage adapter.

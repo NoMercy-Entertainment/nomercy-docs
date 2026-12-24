@@ -19,13 +19,13 @@ What follows is the part a bare core plugin cannot reach: the video element, the
 
 ## The built-in plugins
 
-Every one of these is importable from `@nomercy-entertainment/nomercy-video-player/plugins`, and each also has its own subpath under `/plugins/<id>`.
+Each one has its own subpath under `/plugins/<id>`, and all but `cls AssSubtitlesPlugin` are also importable from `@nomercy-entertainment/nomercy-video-player/plugins`.
 
 | Plugin | Plugin id | What it does |
 | ------ | --------- | ------------ |
 | [`cls DesktopUiPlugin`](/nomercy-video-player/plugins-adapters/desktop-ui) | `str desktop-ui` | The shipped controls overlay: progress bar, menus, auto-hide |
 | [`cls SubtitleOverlayPlugin`](/nomercy-video-player/plugins-adapters/subtitle-overlay) | `str subtitle-overlay` | Paints WebVTT cues as a positioned DOM overlay |
-| [`cls OctopusPlugin`](/nomercy-video-player/plugins-adapters/octopus) | `str octopus` | Renders ASS and SSA subtitles with libass |
+| [`cls AssSubtitlesPlugin`](/nomercy-video-player/plugins-adapters/ass-subtitles) | `str ass-subtitles` | Renders ASS and SSA subtitles with libass |
 | [`cls TouchZonesPlugin`](/nomercy-video-player/plugins-adapters/touch-zones) | `str touch-zones` | Tap zones: double tap to seek, single tap to toggle playback |
 | [`cls KeyHandlerPlugin`](/nomercy-video-player/plugins-adapters/key-handler) | `str key-handler` | The keyboard binding set for playback, seek, volume, chapters and tracks |
 | [`cls TvKeyHandlerPlugin`](/nomercy-video-player/plugins-adapters/tv-key-handler) | `str tv-key-handler` | Remote bindings, subclassing `cls KeyHandlerPlugin` |
@@ -128,7 +128,7 @@ And the events a UI built on them follows:
 | `str levels` | The quality level list changed |
 | `str mediaReady` | The new item finished loading, and the point to reconcile at |
 
-`str mediaReady` is where a track UI reconciles its cached indexes against the player's own state. `cls DesktopUiPlugin` reads `fn subtitle`, `fn audioTrack` and `fn quality` there rather than guessing from track defaults, because a plugin-rendered track, ASS through Octopus, never appears in the backend's native lists.
+`str mediaReady` is where a track UI reconciles its cached indexes against the player's own state. `cls DesktopUiPlugin` reads `fn subtitle`, `fn audioTrack` and `fn quality` there rather than guessing from track defaults, because a plugin-rendered track, ASS through `cls AssSubtitlesPlugin`, never appears in the backend's native lists.
 
 Two quality facts catch every hand-rolled menu:
 

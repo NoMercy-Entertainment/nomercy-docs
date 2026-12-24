@@ -40,7 +40,7 @@ It can also be a full ASS/SSA script with embedded fonts, positioning and karaok
 This library absorbs both behind one typed surface.
 `cls Html5VideoBackend` asks the video element which kind of browser it is in, so `player.play()` never branches on user agent.
 `cls SubtitleOverlayPlugin` renders VTT.
-`cls OctopusPlugin` brings in a real libass renderer the moment a track needs ASS/SSA.
+`cls AssSubtitlesPlugin` brings in a real libass renderer the moment a track needs ASS/SSA.
 
 ## The setup, then freedom model
 
@@ -72,12 +72,12 @@ The plugin injects its own stylesheet, and its text ships in 79 languages.
 ## What the engine does
 
 - **HLS with no branch in your code.** A URL ending in `str .m3u8` plays as HLS. Where the browser demuxes HLS itself the URL goes straight to the video element. Everywhere else `str hls.js` loads on demand, and it is already installed: the core depends on it.
-- **Two subtitle renderers.** `cls SubtitleOverlayPlugin` paints VTT cues into positioned DOM. `cls OctopusPlugin` runs libass, and claims a track only when the file is `str .ass` or `str .ssa`.
+- **Two subtitle renderers.** `cls SubtitleOverlayPlugin` paints VTT cues into positioned DOM. `cls AssSubtitlesPlugin` runs libass, and claims a track only when the file is `str .ass` or `str .ssa`. Its renderer is an [extra install](/nomercy-video-player/plugins-adapters/ass-subtitles#install).
 - **Display modes.** `fullscreen()`, `pip()` and `theater()`, plus an aspect ratio of `str uniform`, `str fill`, `str exactfit`, or `str none`.
 - **Quality on top of ABR.** `qualityLevels()` lists what the manifest offers. `quality(idx)` pins one, and `quality('auto')` hands control back.
 - **Chapters and segments.** `seekToChapter()` jumps to a chapter. `playSegment()` plays a bounded window, which is what an intro loop or a chapter preview needs.
 - **Language memory.** The chosen audio and subtitle language is stored and re-applied on the next item. It is kept as a language, never as a track number, so it survives a file whose tracks are ordered differently.
-- **Ten plugins in the box.** Cast sender, desktop UI, DRM, key handler, live transcoding, media session, Octopus, subtitle overlay, touch zones and TV key handler. Each has its own import path, and a bundler drops the ones you never register.
+- **Eleven plugins in the box.** ASS subtitles, cast sender, desktop UI, DRM, key handler, live transcoding, media session, subtitle overlay, touch zones, TV key handler and Twitch. Each has its own import path, and a bundler drops the ones you never register.
 
 ## Where it sits
 

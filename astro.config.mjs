@@ -148,6 +148,9 @@ export default defineConfig({
     "/nomercy-video-player/introduction": "/nomercy-video-player/",
     "/nomercy-music-player/introduction": "/nomercy-music-player/",
 
+    // The ASS plugin was renamed in video player 2.15.0.
+    "/nomercy-video-player/plugins-adapters/octopus": "/nomercy-video-player/plugins-adapters/ass-subtitles",
+
     // -----------------------------------------------------------------------
     // /mediaserver/ → /nomercy-media-server/
     // -----------------------------------------------------------------------

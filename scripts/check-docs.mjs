@@ -94,7 +94,7 @@ const VIDEO_ONLY_TOKENS = [
   'thumbnail-source',
   'subtitle-style-store',
   'subtitle-overlay',
-  'octopusplugin',
+  'asssubtitlesplugin',
   'skipperplugin',
   'desktopuiplugin',
   'tvkeyhandlerplugin',

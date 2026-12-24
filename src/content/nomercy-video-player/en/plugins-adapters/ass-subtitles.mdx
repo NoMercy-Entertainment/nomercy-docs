@@ -1,0 +1,185 @@
+---
+title: 'Plugin: ASS Subtitles'
+description: 'AssSubtitlesPlugin draws ASS and SSA subtitle tracks with libass: install, options, fonts, text size, worker files, events and errors.'
+---
+
+{/* Source: packages/player-web/nomercy-video-player/src/plugins/ass-subtitles/, packages/player-web/nomercy-video-player/package.json, packages/nomercy-libass/engine-web/src/ */}
+
+# Plugin: ASS Subtitles
+
+`cls AssSubtitlesPlugin` (id `str ass-subtitles`) draws ASS and SSA subtitle tracks over the video, with the positioning, styling and fonts the script describes.
+It runs libass in a Web Worker.
+
+WebVTT tracks belong to [`cls SubtitleOverlayPlugin`](/nomercy-video-player/plugins-adapters/subtitle-overlay).
+Register both when your library holds both formats.
+
+## Install
+
+The renderer is an optional peer dependency of the player, so install it next to the player:
+
+```sh
+npm install @nomercy-entertainment/nomercy-libass@0.18.0
+```
+
+The plugin has its own entry point.
+It is not exported from `/plugins`.
+
+```ts
+import nmplayer from '@nomercy-entertainment/nomercy-video-player';
+import { AssSubtitlesPlugin } from '@nomercy-entertainment/nomercy-video-player/plugins/ass-subtitles';
+
+const player = nmplayer('player');
+
+player.addPlugin(AssSubtitlesPlugin);
+
+player.setup({
+  playlist: [
+    {
+      id: 'no-rin',
+      title: 'No-Rin',
+      url: 'https://cdn.nomercy.tv/Anime/No-Rin.(2014)/No-Rin.S00E00.NoMercy.m3u8',
+      subtitles: [
+        {
+          id: 'eng',
+          language: 'eng',
+          label: 'English',
+          kind: 'subtitles',
+          url: 'https://cdn.nomercy.tv/Anime/No-Rin.(2014)/subtitles/No-Rin.eng.full.ass',
+        },
+      ],
+    },
+  ],
+});
+
+await player.ready();
+await player.subtitle(0);
+```
+
+## Options
+
+Every option is optional.
+Pass them as the second argument of `fn addPlugin`.
+
+| Option | Type | What it does |
+|---|---|---|
+| `key fonts` | `ts string[]` | Font files for every item, next to the fonts the item lists. |
+| `key fallbackFont` | `ts string` | One fallback font URL. |
+| `key fontFetchConcurrency` | `ts number` | How many fonts download at once. Left out, the renderer picks from the device and connection. |
+| `key workerUrl` | `ts string` | The renderer script, when you [host it yourself](#worker-files). |
+| `key engine` | `ts object` | Renderer options: `key storage`, `key targetFps`, `key governor`, `key fallbackFonts`, `key fontTiming` and `key workerUrl`. |
+| `key legacyWorkerUrl`, `key lazyFileLoading`, `key debug` | | Ignored. |
+
+`key workerUrl`, `key fallbackFont` and `key fontFetchConcurrency` win over their `key engine` form.
+The [engine interface](https://github.com/NoMercy-Entertainment/nomercy-libass/blob/master/contract/ENGINE.md) describes the renderer options.
+
+## What selects a track
+
+Call `fn subtitle` on the player, as in the example above.
+The plugin follows the selection and draws the track when its URL resolves to an `str ass` or `str ssa` file.
+Selecting another format, or `ts null`, clears the ASS layer.
+
+## Loading a file the playlist does not carry
+
+`fn subtitle` on the plugin takes a URL and skips the track list.
+Call it with no argument to read the loaded URL, or with `ts null` to clear it.
+
+```ts
+import nmplayer from '@nomercy-entertainment/nomercy-video-player';
+import { AssSubtitlesPlugin } from '@nomercy-entertainment/nomercy-video-player/plugins/ass-subtitles';
+
+const player = nmplayer('player');
+const styled = player.getPlugin(AssSubtitlesPlugin);
+
+await styled?.subtitle('https://cdn.nomercy.tv/Anime/No-Rin.(2014)/subtitles/No-Rin.eng.full.ass');
+const loaded: string | null | undefined = styled?.subtitle();
+```
+
+## Fonts
+
+Fonts embedded in the script are used on their own.
+The other fonts come from three places:
+
+- the `key file` of each entry in the item's `key fonts` array
+- the `key file` of each item track whose `key kind` is `str fonts`
+- the plugin's `key fonts` option
+
+A file ending in `str .json` is a font manifest, and every other file is a font.
+The first manifest in the list is used.
+The player's `key baseUrl` applies to relative paths, and every font and subtitle request goes through the player's URL resolving and authenticated fetch.
+
+A track shows at once in a fallback font and switches to its own fonts when they arrive.
+
+`fn fonts` on the plugin reads the list for the current item.
+Passing it a new array replaces the `key fonts` option and reloads the active track.
+
+## Text size
+
+ASS and SSA show at the size their author chose.
+The viewer's caption size from `fn subtitleStyle` applies to plain captions only.
+
+Change the size with `fn setFontScale` on the renderer.
+The scale holds when you switch tracks within an item.
+A new item starts a new renderer, so set it on `str renderer:ready`:
+
+```ts
+import nmplayer from '@nomercy-entertainment/nomercy-video-player';
+import { AssSubtitlesPlugin } from '@nomercy-entertainment/nomercy-video-player/plugins/ass-subtitles';
+
+const player = nmplayer('player');
+
+player.on('plugin:ass-subtitles:renderer:ready', () => {
+  player.getPlugin(AssSubtitlesPlugin)?.renderer()?.setFontScale(1.5);
+});
+```
+
+`fn renderer` returns `ts null` while no ASS track is loaded.
+The plugin closes the renderer itself, so leave that to it.
+
+## Worker files
+
+The worker needs five files: `str renderer.js`, `str nomercy-libass-worker.js`, `str nomercy-libass-worker.wasm`, `str nomercy-libass-worker.data` and `str default.ttf`.
+
+Vite finds and publishes them on its own.
+
+To host them yourself, copy the five files from `dist/worker` in the `nomercy-libass` package into one folder, and set `key workerUrl` to the address of `renderer.js`, for example `str /libass/renderer.js`.
+
+Serve the folder from the same origin as the page, because browsers refuse a worker script from another origin.
+A `key v` parameter with the package version is added to all five URLs.
+
+## Events and errors
+
+`str plugin:ass-subtitles:renderer:ready` fires each time a track is loaded, with the `key url` of that track.
+
+Problems arrive on the player's `str error`, `str warning` and `str info` events.
+The `key scope.id` is `str ass-subtitles` and `key error.code` says what happened:
+
+| Code | Event | What happened |
+|---|---|---|
+| `str libass:font/missing` | `str warning` | A font is missing. |
+| `str libass:font/late` | `str warning` | A font is slow to arrive. It still shows when it does. |
+| `str libass:font/unreadable` | `str warning` | A font file could not be used. |
+| `str libass:font/manifest-invalid` | `str warning` | The font manifest could not be used. |
+| `str libass:track/invalid` | `str error` | libass rejected the script. |
+| `str libass:engine/crashed` | `str error` | The renderer failed. |
+| `str libass:engine/out-of-memory` | `str error` | A subtitle frame is too large to draw, even at a reduced size. |
+| `str libass:native/unavailable` | `str error` | The browser could not start the worker or load one of its files. |
+| `str libass:surface/too-small` | `str info` | The player is too small to draw on. Subtitles return when it grows. |
+
+## Moving over from OctopusPlugin
+
+Video player 2.15.0 replaces `cls OctopusPlugin` with `cls AssSubtitlesPlugin`.
+The old names are gone, so the compiler points at every line to change.
+To wait with this, pin the video player to `str 2.14.0`.
+
+1. Replace `@nomercy-entertainment/nomercy-subtitle-octopus` with `@nomercy-entertainment/nomercy-libass@0.18.0`.
+2. Import `cls AssSubtitlesPlugin` from `@nomercy-entertainment/nomercy-video-player/plugins/ass-subtitles` instead of `OctopusPlugin` from `/plugins/octopus`. The type `OctopusOptions` is now `cls AssSubtitlesOptions`.
+3. Rename event listeners from `str plugin:octopus:` to `str plugin:ass-subtitles:`.
+4. Remove your copy of the old worker files. If you host the new ones yourself, point `key workerUrl` at `str renderer.js`.
+
+The options keep their names.
+`key lazyFileLoading`, `key legacyWorkerUrl` and `key debug` do nothing now.
+
+## Next steps
+
+- [Subtitles & Text Tracks](/nomercy-video-player/tour/subtitles): selecting a track, and how the choice carries to the next item.
+- [Plugin: Subtitle Overlay](/nomercy-video-player/plugins-adapters/subtitle-overlay): the WebVTT renderer.

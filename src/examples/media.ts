@@ -132,7 +132,7 @@ export const films: VideoPlaylistItem[] = [sintelItem, cosmosLaundromatItem, big
 /**
  * Font manifest for one anime episode's embedded-font ASS fixture. The
  * `fonts.json` manifest URL is a canonical `FontTrackRef` entry per the
- * `OctopusPlugin` contract — it expands to every real font file listed
+ * `AssSubtitlesPlugin` contract — it expands to every real font file listed
  * inside the manifest, resolved relative to the manifest's own folder.
  */
 function fontsManifest(file: string, label: string): FontTrackRef[] {
