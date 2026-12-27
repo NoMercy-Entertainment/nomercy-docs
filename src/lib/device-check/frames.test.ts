@@ -32,6 +32,16 @@ test('counts from the first to the last presented frame, both included', () => {
   assert.equal(stop(), 90);
 });
 
+test('adds up the stretches when the browser starts its counter again', () => {
+  const { video, present } = screen();
+  const stop = countShown(video);
+  present(12);
+  present(40);
+  present(5);
+  present(10);
+  assert.equal(stop(), 35);
+});
+
 test('a screen that presented nothing gives zero', () => {
   assert.equal(countShown(screen().video)(), 0);
 });

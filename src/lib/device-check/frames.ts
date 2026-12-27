@@ -14,10 +14,17 @@ export interface FrameSource {
 /** Starts counting; the returned function stops and gives the count, or `undefined`. */
 export function countShown(video: FrameSource): () => number | undefined {
   if (!video.requestVideoFrameCallback) return () => undefined;
+  // The browser starts its counter again after a decode error, so each stretch is counted alone.
+  let earlier = 0;
   let first: number | undefined;
   let last = 0;
   let handle = 0;
+  const stretch = (): number => (first === undefined ? 0 : last - first + 1);
   const next = (_now: number, frame: { presentedFrames: number }): void => {
+    if (frame.presentedFrames < last) {
+      earlier += stretch();
+      first = undefined;
+    }
     first ??= frame.presentedFrames;
     last = frame.presentedFrames;
     handle = video.requestVideoFrameCallback?.(next) ?? 0;
@@ -25,6 +32,6 @@ export function countShown(video: FrameSource): () => number | undefined {
   handle = video.requestVideoFrameCallback(next);
   return () => {
     video.cancelVideoFrameCallback?.(handle);
-    return first === undefined ? 0 : last - first + 1;
+    return earlier + stretch();
   };
 }
