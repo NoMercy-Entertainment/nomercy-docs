@@ -96,10 +96,14 @@ function outcomeOf(clip: Clip, run: Measurement): Outcome {
   return sound === 'heard' ? 'plays' : 'sound-untested';
 }
 
-function differenceOf(claim: Claim, outcome: Outcome): Difference | undefined {
-  if (claim.answer === 'no') {
-    return outcome === 'plays' || outcome === 'stutters' ? 'no-works' : undefined;
-  }
+/** A sound clip is asked about its sound, so a picture that moves does not answer it. */
+function worked(clip: Clip, outcome: Outcome): boolean {
+  if (outcome === 'plays' || outcome === 'stutters') return true;
+  return outcome === 'sound-untested' && clip.group !== 'audio' && !hasSoundOnly(clip);
+}
+
+function differenceOf(clip: Clip, claim: Claim, outcome: Outcome): Difference | undefined {
+  if (claim.answer === 'no') return worked(clip, outcome) ? 'no-works' : undefined;
   if (outcome === 'stutters') return claim.smooth ? 'smooth-stutters' : undefined;
   if (claim.answer !== 'yes') return undefined;
   if (outcome === 'plays') return claim.smooth === false ? 'unsmooth-plays' : undefined;
@@ -121,5 +125,5 @@ export function judge(clip: Clip, claim: Claim, run: Measurement | undefined): V
     return { outcome: 'not-tested', difference: undefined, shownFrames: 0, expectedFrames: 0 };
   }
   const outcome = outcomeOf(clip, run);
-  return { outcome, difference: differenceOf(claim, outcome), ...frameCount(clip, run) };
+  return { outcome, difference: differenceOf(clip, claim, outcome), ...frameCount(clip, run) };
 }

@@ -51,6 +51,19 @@ test('a no that works is a difference', () => {
   assert.equal(verdict.difference, 'no-works');
 });
 
+test('a no whose picture plays is a difference, also when the sound could not be heard', () => {
+  const verdict = judge(clip(), no, measured({ peak: undefined }));
+  assert.equal(verdict.outcome, 'sound-untested');
+  assert.equal(verdict.difference, 'no-works');
+});
+
+test('a no about a sound codec is not answered by a picture that moves', () => {
+  const sound = clip({ group: 'audio', codec: 'ac3' });
+  const verdict = judge(sound, no, measured({ peak: undefined }));
+  assert.equal(verdict.outcome, 'sound-untested');
+  assert.equal(verdict.difference, undefined);
+});
+
 test('a warning about stutter is a difference when the clip plays smoothly', () => {
   const careful = { answer: 'yes', smooth: false } as const;
   assert.equal(judge(clip(), careful, measured()).difference, 'unsmooth-plays');
