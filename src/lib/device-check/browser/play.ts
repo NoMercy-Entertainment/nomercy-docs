@@ -5,6 +5,7 @@
  */
 import { startAllowed } from '../autoplay.ts';
 import { countShown } from '../frames.ts';
+import { downloads } from '../reach.ts';
 import { checkEveryMs, startLimitMs } from '../settings.ts';
 import { playSeconds, type Measurement, type Route } from '../verdict.ts';
 import type { Ear, Listening } from './sound.ts';
@@ -157,12 +158,6 @@ function unload(video: HTMLVideoElement): void {
   video.pause();
   video.removeAttribute('src');
   video.load();
-}
-
-/** Asked only after a failure: a dropped connection looks like a format that does not play. */
-async function downloads(url: string): Promise<boolean> {
-  const answer = await fetch(url, { method: 'HEAD', cache: 'no-store' }).catch(() => undefined);
-  return answer?.ok ?? false;
 }
 
 async function marked(url: string, run: Measurement): Promise<Measurement> {
