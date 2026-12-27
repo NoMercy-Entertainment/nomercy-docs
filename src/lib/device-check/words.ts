@@ -17,6 +17,7 @@ export interface Report {
 
 const codecNames: Record<string, string> = {
   h264: 'H.264',
+  'h264-interlaced': 'H.264 interlaced',
   hevc: 'HEVC',
   av1: 'AV1',
   vp9: 'VP9',
