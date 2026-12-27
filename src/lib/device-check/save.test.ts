@@ -82,6 +82,7 @@ test('writes the run, the device model and every raw play', () => {
     audioBytesDecoded: null,
     errorCode: '4',
     errorText: 'DEMUXER_ERROR',
+    downloadFailed: false,
   });
 });
 

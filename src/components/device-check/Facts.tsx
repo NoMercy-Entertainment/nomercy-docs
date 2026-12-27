@@ -10,9 +10,9 @@ export function factList(facts: DeviceFacts): [label: string, value: string][] {
   const answer = (yes: boolean): string =>
     t(yes ? 'deviceCheck.facts.yes' : 'deviceCheck.facts.no');
   const screen = t('deviceCheck.facts.screenValue', {
-    width: String(facts.width),
-    height: String(facts.height),
-    ratio: String(Math.round(facts.ratio * 100) / 100),
+    // The screen's real pixels; the points and the ratio are in the saved file.
+    width: String(Math.round(facts.width * facts.ratio)),
+    height: String(Math.round(facts.height * facts.ratio)),
   });
   return [
     [t('deviceCheck.facts.screen'), screen],

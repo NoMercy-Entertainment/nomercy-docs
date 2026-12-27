@@ -26,6 +26,8 @@ export type Route = 'file' | 'native-hls' | 'hls-mse' | 'hls-managed';
 /** What really happened while the clip ran. */
 export interface Measurement {
   error: string;
+  /** The clip's file could not be downloaded, so the run says nothing about the format. */
+  lost?: boolean | undefined;
   route?: Route | undefined;
   /** From the request to play until the picture or sound moved. */
   startMs?: number | undefined;
@@ -113,7 +115,7 @@ export function betterOf(first: Verdict, second: Verdict): Verdict {
 }
 
 export function judge(clip: Clip, claim: Claim, run: Measurement | undefined): Verdict {
-  if (!run) {
+  if (!run || run.lost) {
     return { outcome: 'not-tested', difference: undefined, shownFrames: 0, expectedFrames: 0 };
   }
   const outcome = outcomeOf(clip, run);

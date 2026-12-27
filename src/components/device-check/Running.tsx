@@ -23,7 +23,7 @@ function Bar({ progress }: { progress: Progress }) {
         value={progress.rows.length}
       />
       {progress.status === 'paused' && (
-        <p className="text-amber-600 dark:text-amber-400">{t('deviceCheck.paused')}</p>
+        <p className="text-amber-700 dark:text-amber-300">{t('deviceCheck.paused')}</p>
       )}
     </div>
   );

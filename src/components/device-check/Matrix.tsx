@@ -12,37 +12,47 @@ import { clipLabel, codecName, formatName } from '@/lib/device-check/words';
 import { t } from '@/lib/i18n';
 
 import { Cell } from './Cell';
-import { OutcomeIcon, wrongBackground, WrongIcon } from './Marks';
+import { OutcomeIcon, WrongIcon } from './Marks';
 
-const outcomes: Outcome[] = [
-  'plays',
-  'stutters',
-  'no-sound',
-  'sound-untested',
-  'fails',
-  'not-tested',
-];
+// An untested clip shows the browser's word, not a mark.
+const outcomes: Outcome[] = ['plays', 'stutters', 'no-sound', 'sound-untested', 'fails'];
 const sticky = 'sticky left-0 bg-white dark:bg-zinc-900';
 
-function Legend() {
+function LegendLine({ mark, text }: { mark: ReactNode; text: string }) {
   return (
-    <ul
-      aria-label={t('deviceCheck.matrix.legend')}
-      className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-700 dark:text-zinc-300"
-    >
-      {outcomes.map((outcome) => (
-        <li key={outcome} className="flex items-center gap-1.5">
-          <OutcomeIcon outcome={outcome} />
-          {t(`deviceCheck.outcome.${outcome}`)}
-        </li>
-      ))}
-      <li className="flex items-center gap-1.5">
-        <span className={`inline-flex p-0.5 ${wrongBackground}`}>
-          <WrongIcon />
-        </span>
-        {t('deviceCheck.matrix.wrong')}
-      </li>
-    </ul>
+    <li className="flex items-start gap-2">
+      <span className="flex h-5 w-5 flex-none items-center justify-center">{mark}</span>
+      {text}
+    </li>
+  );
+}
+
+/** Explains only the marks this result holds. */
+function Legend({ rows }: { rows: Row[] }) {
+  const present = outcomes.filter((outcome) => rows.some((row) => row.verdict.outcome === outcome));
+  const wrong = rows.some((row) => row.verdict.difference);
+  const words = rows.some((row) => row.verdict.outcome === 'not-tested');
+  return (
+    <>
+      <ul
+        aria-label={t('deviceCheck.matrix.legend')}
+        className="space-y-1 text-sm text-zinc-700 dark:text-zinc-300"
+      >
+        {present.map((outcome) => (
+          <LegendLine
+            key={outcome}
+            mark={<OutcomeIcon outcome={outcome} />}
+            text={t(`deviceCheck.meaning.${outcome}`)}
+          />
+        ))}
+        {wrong && <LegendLine mark={<WrongIcon />} text={t('deviceCheck.meaning.wrong')} />}
+      </ul>
+      {words && (
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          {t('deviceCheck.meaning.words')}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -62,11 +72,11 @@ function columnHead(column: string): ReactNode {
 function GridRow({ name, line, columns }: { name: string; line: Line; columns: string[] }) {
   return (
     <tr className="border-t border-zinc-900/10 dark:border-white/10">
-      <th scope="row" className={`${sticky} py-1.5 pr-2 text-left font-normal`}>
+      <th scope="row" className={`${sticky} py-0.5 pr-2 text-left align-middle font-normal`}>
         {name}
       </th>
       {line.cells.map((row, index) => (
-        <td key={columns[index]} className="min-w-10 px-0.5 py-1.5 text-center sm:min-w-16">
+        <td key={columns[index]} className="w-12 min-w-12 py-0.5 align-middle sm:w-16 sm:min-w-16">
           {row && <Cell row={row} />}
         </td>
       ))}
@@ -85,16 +95,16 @@ function GridTable({
 }) {
   if (!grid.lines.length) return null;
   return (
-    <>
+    <div>
       <h4 className="mt-6 mb-2 font-semibold text-zinc-900 dark:text-white">{title}</h4>
-      <table data-matrix className="border-collapse text-[0.8125rem] sm:text-sm">
+      <table data-matrix className="border-collapse text-sm">
         <thead>
           <tr>
             <th scope="col" className={`${sticky} pr-2 text-left align-bottom`}>
               {t('deviceCheck.matrix.format')}
             </th>
             {grid.columns.map((column) => (
-              <th key={column} scope="col" className="px-0.5 text-center text-[0.6875rem]/4">
+              <th key={column} scope="col" className="text-center align-bottom text-xs sm:text-sm">
                 {columnHead(column)}
               </th>
             ))}
@@ -106,7 +116,7 @@ function GridTable({
           ))}
         </tbody>
       </table>
-    </>
+    </div>
   );
 }
 
@@ -121,7 +131,7 @@ function Others({ rows }: { rows: Row[] }) {
         {rows.map((row) => (
           <li
             key={row.clip.name}
-            className="flex items-center justify-between gap-3 border-b border-zinc-900/10 py-1 dark:border-white/10"
+            className="flex items-center justify-between gap-3 border-b border-zinc-900/10 py-0.5 dark:border-white/10"
           >
             <span>{clipLabel(row.clip, t)}</span>
             <span className="text-right">
@@ -147,13 +157,15 @@ export function Matrix({ rows }: { rows: Row[] }) {
   const { video, sound, others } = buildMatrix(rows);
   return (
     <>
-      <Legend />
-      <GridTable title={t('deviceCheck.matrix.video')} grid={video} named={videoName} />
-      <GridTable
-        title={t('deviceCheck.matrix.sound')}
-        grid={sound}
-        named={(line) => codecName(line.name)}
-      />
+      <Legend rows={rows} />
+      <div className="flex flex-wrap items-start gap-x-12">
+        <GridTable title={t('deviceCheck.matrix.video')} grid={video} named={videoName} />
+        <GridTable
+          title={t('deviceCheck.matrix.sound')}
+          grid={sound}
+          named={(line) => codecName(line.name)}
+        />
+      </div>
       <Others rows={others} />
     </>
   );

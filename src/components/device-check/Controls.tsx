@@ -9,10 +9,19 @@ import { t } from '@/lib/i18n';
 
 import type { Catalog } from './useDeviceCheck';
 
+/** 44 px high on touch; the border keeps an outline in forced colors. */
+export const buttonSize =
+  'h-9 items-center border border-transparent px-4 pointer-coarse:h-11 disabled:cursor-not-allowed disabled:opacity-50';
+
+/** White on the filled button's green is 2.5 to 1 in the dark theme. */
+export const filledText = 'dark:text-zinc-950!';
+
 interface ControlsProps {
   catalog: Catalog;
   mode: RunMode;
   busy: boolean;
+  /** A run has ended, so saving is now the main action. */
+  again: boolean;
   onMode: (mode: RunMode) => void;
   onStart: () => void;
   onStop: () => void;
@@ -26,40 +35,79 @@ function downloadSize(catalog: Catalog, mode: RunMode): string {
   return t('deviceCheck.mode.size', { size });
 }
 
-export function Controls({ catalog, mode, busy, onMode, onStart, onStop }: ControlsProps) {
+interface ChoiceProps {
+  option: RunMode;
+  checked: boolean;
+  size: string;
+  onMode: (mode: RunMode) => void;
+}
+
+function Choice({ option, checked, size, onMode }: ChoiceProps) {
+  const warning = option === 'full' ? t('deviceCheck.mode.wifi') : '';
+  return (
+    <label className="flex min-h-9 cursor-pointer items-center gap-3 pointer-coarse:min-h-11">
+      <input
+        type="radio"
+        name="device-check-mode"
+        className="h-4 w-4 flex-none accent-zinc-700 dark:accent-zinc-300"
+        checked={checked}
+        onChange={() => onMode(option)}
+      />
+      <span>
+        {t(`deviceCheck.mode.${option}`)}
+        {(size || warning) && (
+          <span className="block font-medium text-zinc-900 dark:text-white">
+            {size} {warning}
+          </span>
+        )}
+      </span>
+    </label>
+  );
+}
+
+function RunButton({
+  busy,
+  again,
+  onStart,
+  onStop,
+}: Omit<ControlsProps, 'catalog' | 'mode' | 'onMode'>) {
+  if (busy) {
+    return (
+      <Button type="button" variant="outline" className={buttonSize} onClick={onStop}>
+        {t('deviceCheck.stop')}
+      </Button>
+    );
+  }
+  return (
+    <Button
+      type="button"
+      variant={again ? 'outline' : 'filled'}
+      className={again ? buttonSize : `${buttonSize} ${filledText}`}
+      onClick={onStart}
+    >
+      {t(again ? 'deviceCheck.again' : 'deviceCheck.start')}
+    </Button>
+  );
+}
+
+export function Controls({ catalog, mode, onMode, ...run }: ControlsProps) {
   return (
     <div className="not-prose my-6 space-y-4">
-      <fieldset disabled={busy} className="space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
+      <fieldset disabled={run.busy} className="space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
         <legend className="mb-2 font-semibold text-zinc-900 dark:text-white">
           {t('deviceCheck.mode.legend')}
         </legend>
         {(['quick', 'full'] as const).map((option) => (
-          <label key={option} className="flex items-start gap-2">
-            <input
-              type="radio"
-              name="device-check-mode"
-              className="mt-1 accent-emerald-500"
-              checked={mode === option}
-              onChange={() => onMode(option)}
-            />
-            <span>
-              {t(`deviceCheck.mode.${option}`)}{' '}
-              <span className="text-zinc-500 dark:text-zinc-400">
-                {downloadSize(catalog, option)}
-              </span>
-            </span>
-          </label>
+          <Choice
+            key={option}
+            option={option}
+            checked={mode === option}
+            size={downloadSize(catalog, option)}
+            onMode={onMode}
+          />
         ))}
       </fieldset>
-      {busy ? (
-        <Button type="button" variant="outline" onClick={onStop}>
-          {t('deviceCheck.stop')}
-        </Button>
-      ) : (
-        <Button type="button" variant="filled" onClick={onStart}>
-          {t('deviceCheck.start')}
-        </Button>
-      )}
+      <RunButton {...run} />
     </div>
   );
 }

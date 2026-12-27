@@ -9,11 +9,12 @@ import { useRef, useState } from 'react';
 
 import { Button } from '@/components/protocol/Button';
 import { selectClips, type RunMode } from '@/lib/device-check/clips';
+import { canSave } from '@/lib/device-check/save';
 import { summarize, type Row } from '@/lib/device-check/summary';
 import { summarySentences } from '@/lib/device-check/words';
 import { t } from '@/lib/i18n';
 
-import { Controls } from './device-check/Controls';
+import { buttonSize, Controls } from './device-check/Controls';
 import { Export } from './device-check/Export';
 import { factList, Facts } from './device-check/Facts';
 import { Matrix } from './device-check/Matrix';
@@ -34,26 +35,50 @@ interface ResultProps {
 function Result({ rows, tested, run, facts }: ResultProps) {
   const { status } = run;
   if (!rows.length) return null;
-  const finished = (status === 'done' || status === 'stopped') && tested.length > 0;
+  const finished = canSave(status) && tested.length > 0;
   const sentences = finished ? summarySentences(summarize(tested), t) : [];
   const report = { sentences, rows: tested, facts: facts ? factList(facts) : [] };
   const title = status === 'idle' ? 'deviceCheck.matrix.before' : 'deviceCheck.results.title';
   return (
     <section aria-labelledby="device-result">
       <h3 id="device-result">{t(title)}</h3>
-      {sentences.map((sentence) => (
-        <p key={sentence} className="my-1! font-medium">
-          {sentence}
-        </p>
-      ))}
+      <Answer sentences={sentences} run={run} tested={tested} />
       <div className="not-prose mt-4">
-        <Matrix rows={rows} />
-        <Wrong rows={tested} />
+        <Export report={report} run={run} rows={tested} />
         <div className="mt-6">
-          <Export report={report} run={run} rows={tested} />
+          <Matrix rows={rows} />
+          <Wrong rows={tested} />
         </div>
       </div>
     </section>
+  );
+}
+
+/** What a run that did not cover everything has to say first. */
+function gaps(run: Progress, tested: Row[]): string[] {
+  const lost = tested.filter((row) => row.runs?.at(-1)?.lost).length;
+  const counts = { tested: String(tested.length), total: String(run.total) };
+  const early = run.status === 'stopped' ? [t('deviceCheck.results.stopped', counts)] : [];
+  const missed = lost ? [t('deviceCheck.results.lost', { count: String(lost) })] : [];
+  return canSave(run.status) ? [...early, ...missed] : [];
+}
+
+function Answer({ sentences, run, tested }: { sentences: string[]; run: Progress; tested: Row[] }) {
+  const [headline, ...more] = sentences;
+  return (
+    <>
+      {gaps(run, tested).map((gap) => (
+        <p key={gap} className="my-1! font-medium text-amber-700 dark:text-amber-300">
+          {gap}
+        </p>
+      ))}
+      {headline && <p className="my-2! text-xl/7 font-semibold text-balance">{headline}</p>}
+      {more.map((sentence) => (
+        <p key={sentence} className="my-1! text-sm text-zinc-600 dark:text-zinc-400">
+          {sentence}
+        </p>
+      ))}
+    </>
   );
 }
 
@@ -61,8 +86,8 @@ function LoadState({ error, retry }: { error: string; retry: () => void }) {
   if (!error) return <p role="status">{t('deviceCheck.loading')}</p>;
   return (
     <div role="alert">
-      <p>{t('deviceCheck.loadError', { message: error })}</p>
-      <Button type="button" variant="outline" className="not-prose" onClick={retry}>
+      <p>{t('deviceCheck.loadError')}</p>
+      <Button type="button" variant="outline" className={`not-prose ${buttonSize}`} onClick={retry}>
         {t('deviceCheck.retry')}
       </Button>
     </div>
@@ -91,6 +116,7 @@ export function DeviceCheck() {
           catalog={catalog}
           mode={mode}
           busy={busy}
+          again={canSave(progress.status)}
           onMode={setMode}
           onStart={() => void start(catalog.clips, mode)}
           onStop={stop}

@@ -5,6 +5,7 @@
  */
 import { useId, useState } from 'react';
 
+import { MoooomIcon, type MoooomName } from '@/components/moooom/MoooomIcon';
 import { Button } from '@/components/protocol/Button';
 import { deliver } from '@/lib/device-check/deliver';
 import { buildSave, canSave, fileName } from '@/lib/device-check/save';
@@ -13,6 +14,7 @@ import type { Row } from '@/lib/device-check/summary';
 import { plainReport, type Report } from '@/lib/device-check/words';
 import { t } from '@/lib/i18n';
 
+import { buttonSize, filledText } from './Controls';
 import type { Progress } from './useDeviceCheck';
 
 function download(file: File): void {
@@ -58,21 +60,26 @@ function ModelField({ model, onModel }: { model: string; onModel: (model: string
         autoComplete="off"
         placeholder={t('deviceCheck.model.example')}
         onChange={(event) => onModel(event.target.value)}
-        className="mt-1 w-full max-w-xs rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-base text-zinc-900 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+        className="mt-1 h-9 w-full max-w-xs rounded-md border border-zinc-500 bg-white px-3 text-base text-zinc-900 sm:text-sm pointer-coarse:h-11 dark:border-zinc-500 dark:bg-zinc-900 dark:text-white"
       />
     </div>
   );
 }
 
-function Action({ ready, onClick, label, main = false }: ActionProps) {
+function Action({ ready, onClick, label, icon }: ActionProps) {
+  // Beside an icon the padding is as wide as the gap above it, and twice that on the text side.
+  const padding = icon
+    ? `gap-2 pl-2 pr-4 pointer-coarse:pl-3 pointer-coarse:pr-6 ${filledText}`
+    : '';
   return (
     <Button
       type="button"
-      variant={main ? 'filled' : 'outline'}
-      className="disabled:cursor-not-allowed disabled:opacity-50"
+      variant={icon ? 'filled' : 'outline'}
+      className={`${buttonSize} ${padding}`}
       disabled={!ready}
       onClick={onClick}
     >
+      {icon && <MoooomIcon name={icon} className="h-5 w-5" />}
       {t(label)}
     </Button>
   );
@@ -82,7 +89,15 @@ interface ActionProps {
   ready: boolean;
   onClick: () => void;
   label: string;
-  main?: boolean;
+  /** Only the main action has one. */
+  icon?: MoooomName;
+}
+
+/** Whether saving will open the share sheet, so the button can show that. */
+function opensShareSheet(): boolean {
+  const probe = new File(['{}'], 'probe.json', { type: 'application/json' });
+  const phone = window.matchMedia('(pointer: coarse)').matches;
+  return phone && (navigator.canShare?.({ files: [probe] }) ?? false);
 }
 
 interface ExportProps {
@@ -91,22 +106,28 @@ interface ExportProps {
   rows: Row[];
 }
 
+/** Says it copied only after the clipboard took the text. */
+function useCopy(): [said: string, copy: (text: string) => void] {
+  const [said, setSaid] = useState('');
+  const say = (key: string) => () => setSaid(t(key));
+  const copy = (text: string): void => {
+    void navigator.clipboard
+      .writeText(text)
+      .then(say('deviceCheck.copied'), say('deviceCheck.copyFailed'));
+  };
+  return [said, copy];
+}
+
 export function Export({ report, run, rows }: ExportProps) {
   const [model, setModel] = useState('');
-  const [said, setSaid] = useState('');
+  const [said, copy] = useCopy();
   const ready = canSave(run.status);
-  const copy = (text: string): void => {
-    navigator.clipboard.writeText(text).then(
-      () => setSaid(t('deviceCheck.copied')),
-      () => setSaid(t('deviceCheck.copyFailed')),
-    );
-  };
   return (
     <div className="not-prose space-y-3">
       <ModelField model={model} onModel={setModel} />
       <div className="flex flex-wrap items-center gap-3">
         <Action
-          main
+          icon={opensShareSheet() ? 'shareSquare' : 'download'}
           ready={ready}
           label="deviceCheck.save"
           onClick={() => void save(run, rows, model)}
@@ -125,7 +146,10 @@ export function Export({ report, run, rows }: ExportProps) {
           {said}
         </span>
       </div>
-      <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('deviceCheck.holds')}</p>
+      <p className="text-sm text-zinc-500 dark:text-zinc-400">
+        {ready ? '' : `${t('deviceCheck.waiting')} `}
+        {t('deviceCheck.holds')}
+      </p>
     </div>
   );
 }

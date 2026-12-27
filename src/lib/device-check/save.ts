@@ -75,6 +75,7 @@ function playOf(run: Measurement, expected: number) {
     soundPeak: run.peak ?? null,
     audioBytesDecoded: run.audioBytes ?? null,
     ...errorParts(run.error),
+    downloadFailed: run.lost ?? false,
   };
 }
 

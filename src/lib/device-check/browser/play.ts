@@ -159,6 +159,16 @@ function unload(video: HTMLVideoElement): void {
   video.load();
 }
 
+/** Asked only after a failure: a dropped connection looks like a format that does not play. */
+async function downloads(url: string): Promise<boolean> {
+  const answer = await fetch(url, { method: 'HEAD', cache: 'no-store' }).catch(() => undefined);
+  return answer?.ok ?? false;
+}
+
+async function marked(url: string, run: Measurement): Promise<Measurement> {
+  return run.error && !(await downloads(url)) ? { ...run, lost: true } : run;
+}
+
 /** Plays one clip without a sound from the speakers, watches it, and frees the player again. */
 export async function playClip(
   video: HTMLVideoElement,
@@ -176,9 +186,9 @@ export async function playClip(
     );
     hearing = started.hearing;
     const startMs = Math.round(performance.now() - since);
-    if (started.problem) return { ...failed(started.problem), route };
+    if (started.problem) return await marked(url, { ...failed(started.problem), route });
     const run = await observe(video, hearing, signal);
-    return { ...run, route, startMs, error: source.failure() };
+    return await marked(url, { ...run, route, startMs, error: source.failure() });
   } finally {
     hearing?.release();
     source.release();

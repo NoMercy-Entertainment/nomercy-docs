@@ -95,6 +95,12 @@ test('a browser that cannot count frames is not judged on stutter', () => {
   assert.equal(judge(clip(), yes, measured({ frames: undefined, dropped: 0 })).outcome, 'plays');
 });
 
+test('a clip that could not be downloaded is not tested, never "does not play"', () => {
+  const verdict = judge(clip(), yes, measured({ error: '2: network', speed: 0, lost: true }));
+  assert.equal(verdict.outcome, 'not-tested');
+  assert.equal(verdict.difference, undefined);
+});
+
 test('a clip that was not measured is not tested', () => {
   const verdict = judge(clip(), yes, undefined);
   assert.equal(verdict.outcome, 'not-tested');

@@ -8,7 +8,10 @@ import type { Claim } from '@/lib/device-check/verdict';
 import { claimWord, clipLabel, differenceSentence } from '@/lib/device-check/words';
 import { t } from '@/lib/i18n';
 
-import { OutcomeIcon, wrongBackground, WrongIcon } from './Marks';
+import { OutcomeIcon, WrongIcon } from './Marks';
+
+// One height for every state, so a row never moves during a run.
+const room = 'flex h-9 items-center justify-center';
 
 function shortClaim(claim: Claim): string {
   if (claim.answer === 'yes' && claim.smooth === false) return t('deviceCheck.matrix.short.slow');
@@ -20,12 +23,8 @@ function Says({ row }: { row: Row }) {
   const claim = claimWord(row.claim, t);
   const title = t('deviceCheck.matrix.cellSays', { format: clipLabel(row.clip, t), claim });
   return (
-    <span title={title} className="block text-[0.6875rem]/4 text-zinc-500 dark:text-zinc-400">
-      <span aria-hidden="true">
-        {t('deviceCheck.matrix.says')}
-        <br />
-        {shortClaim(row.claim)}
-      </span>
+    <span title={title} className={`${room} text-xs text-zinc-500 dark:text-zinc-400`}>
+      <span aria-hidden="true">{shortClaim(row.claim)}</span>
       <span className="sr-only">{title}</span>
     </span>
   );
@@ -40,12 +39,15 @@ export function Cell({ row }: { row: Row }) {
   const note = differenceSentence(row, t);
   const title = note ? `${result}. ${note}` : result;
   return (
-    <span
-      title={title}
-      className={`inline-flex items-center gap-px p-0.5 ${difference ? wrongBackground : ''}`}
-    >
-      <OutcomeIcon outcome={outcome} />
-      {difference && <WrongIcon />}
+    <span title={title} className={room}>
+      <span className="relative inline-flex">
+        <OutcomeIcon outcome={outcome} />
+        {difference && (
+          <span className="absolute -top-1.5 -right-3 inline-flex">
+            <WrongIcon />
+          </span>
+        )}
+      </span>
       <span className="sr-only">{title}</span>
     </span>
   );
