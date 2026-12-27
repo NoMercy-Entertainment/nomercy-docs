@@ -34,13 +34,16 @@ async function playWhileVisible(
 export async function runClips(clips: Clip[], parts: RunParts, stop: AbortSignal): Promise<void> {
   // The first clip plays while the page is still settling, so its result is thrown away.
   const [warmUp] = clips;
-  if (warmUp) await playWhileVisible(warmUp, parts, stop);
+  const first = warmUp && (await playWhileVisible(warmUp, parts, stop));
+  // Some browsers read every hardware-decoded picture back as black, so only a proven read counts.
+  const readsPicture = (first?.brightness ?? 0) > 0;
   for (const [index, clip] of clips.entries()) {
     if (stop.aborted) return;
     parts.started(clip, index);
     const claim = await parts.ask(clip);
     const measurement = await playWhileVisible(clip, parts, stop);
     if (!measurement) return;
-    parts.finished({ clip, claim, verdict: judge(clip, claim, measurement) });
+    const seen = readsPicture ? measurement : { ...measurement, brightness: null };
+    parts.finished({ clip, claim, verdict: judge(clip, claim, seen) });
   }
 }

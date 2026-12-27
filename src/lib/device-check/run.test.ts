@@ -42,6 +42,24 @@ test('plays one clip first and throws that result away', async () => {
   assert.deepEqual(run.done, ['first', 'second']);
 });
 
+async function outcomesFor(brightness: number[]): Promise<string[]> {
+  const outcomes: string[] = [];
+  const run = parts({
+    play: () => Promise.resolve(measured({ brightness: brightness.shift() ?? 0, shown: 90 })),
+    finished: (row) => outcomes.push(row.verdict.outcome),
+  });
+  await runClips(clips, run, new AbortController().signal);
+  return outcomes;
+}
+
+test('a browser that reads every picture back as black fails no clip for it', async () => {
+  assert.deepEqual(await outcomesFor([0, 0, 0]), ['plays', 'plays']);
+});
+
+test('a black picture fails a clip when the warm-up picture could be read', async () => {
+  assert.deepEqual(await outcomesFor([120, 120, 0]), ['plays', 'fails']);
+});
+
 test('plays a clip again when the page was hidden while it ran', async () => {
   const hidden = new AbortController();
   const played: string[] = [];
