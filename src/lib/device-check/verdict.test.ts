@@ -51,6 +51,13 @@ test('a no that works is a difference', () => {
   assert.equal(verdict.difference, 'no-works');
 });
 
+test('a warning about stutter is a difference when the clip plays smoothly', () => {
+  const careful = { answer: 'yes', smooth: false } as const;
+  assert.equal(judge(clip(), careful, measured()).difference, 'unsmooth-plays');
+  assert.equal(judge(clip(), careful, measured({ shown: 40 })).difference, undefined);
+  assert.equal(judge(clip(), { answer: 'yes' }, measured()).difference, undefined);
+});
+
 test('a maybe that fails is not a difference', () => {
   const verdict = judge(clip(), { answer: 'maybe' }, measured({ speed: 0 }));
   assert.equal(verdict.difference, undefined);

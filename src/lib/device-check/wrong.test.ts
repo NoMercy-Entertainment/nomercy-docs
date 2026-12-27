@@ -48,6 +48,13 @@ test('names the sound layouts that are silent', () => {
   ]);
 });
 
+test('names the sizes where the browser was too careful', () => {
+  const over = { name: 'av1-8bit-1440p60', codec: 'av1', size: '1440p', fps: 60 };
+  assert.deepEqual(wrongSentences([row(over, 'unsmooth-plays')], translate), [
+    'AV1 8-bit at 1440p at 60 fps: the browser says it stutters, but it plays smoothly.',
+  ]);
+});
+
 test('says nothing about a row where the browser was right', () => {
   assert.deepEqual(wrongSentences([row({}, undefined)], translate), []);
 });

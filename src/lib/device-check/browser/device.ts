@@ -48,8 +48,8 @@ async function agentData(): Promise<unknown> {
   return more ?? { brands: read(data, 'brands'), platform: read(data, 'platform') };
 }
 
-/** Frames per second the page draws; phones in low power mode draw fewer. */
-function refreshRate(): Promise<number | null> {
+/** How often the page itself draws. A phone can hold this at 30 while video runs at 60. */
+function pageFrameRate(): Promise<number | null> {
   return new Promise((resolve) => {
     const times: number[] = [];
     // A hidden page draws no frames at all, so this must not wait for them.
@@ -116,11 +116,11 @@ export async function readDeviceDetails(): Promise<DeviceDetails> {
   const facts = await readDeviceFacts();
   const installed = read(navigator, 'standalone') === true;
   return {
-    ...readAgent(navigator.userAgent, navigator.maxTouchPoints),
+    ...readAgent(navigator.userAgent, navigator.maxTouchPoints, 'brave' in navigator),
     userAgent: navigator.userAgent,
     userAgentData: await agentData(),
     ...screenDetails(),
-    refreshRate: await refreshRate(),
+    pageFrameRate: await pageFrameRate(),
     cores: numberOf(navigator.hardwareConcurrency),
     memoryGigabytes: numberOf(read(navigator, 'deviceMemory')),
     touchPoints: navigator.maxTouchPoints,

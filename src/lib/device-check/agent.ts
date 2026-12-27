@@ -47,9 +47,11 @@ function match(patterns: Pattern[], userAgent: string): Named {
 }
 
 /** System and browser as the user agent reports them; some versions are frozen by the maker. */
-export function readAgent(userAgent: string, touchPoints: number): Agent {
+export function readAgent(userAgent: string, touchPoints: number, isBrave = false): Agent {
   const system = match(systems, userAgent);
-  const browser = match(browsers, userAgent);
+  const named = match(browsers, userAgent);
+  // Brave copies the user agent of the browser it is built on.
+  const browser = isBrave ? { ...named, name: 'Brave' } : named;
   // An iPad asks for desktop sites under a Mac name; no Mac has a touch screen.
   if (system.name === 'macOS' && touchPoints > 1) {
     return { system: { name: 'iPadOS', version: '' }, browser };

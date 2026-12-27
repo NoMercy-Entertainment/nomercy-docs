@@ -9,7 +9,7 @@ import type { Row } from './summary.ts';
 import type { Measurement } from './verdict.ts';
 
 /** Raise this when a field changes meaning, so old files stay readable. */
-export const schemaVersion = 1;
+export const schemaVersion = 2;
 
 export interface Visibility {
   at: string;
@@ -24,7 +24,8 @@ export interface DeviceDetails extends Agent {
   viewport: { width: number; height: number };
   /** The answer to each media query, keyed by the query itself. */
   mediaQueries: Record<string, boolean>;
-  refreshRate: number | null;
+  /** How often the page draws, which is not the refresh rate of the screen. */
+  pageFrameRate: number | null;
   cores: number | null;
   memoryGigabytes: number | null;
   touchPoints: number;

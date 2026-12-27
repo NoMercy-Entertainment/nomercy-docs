@@ -46,7 +46,8 @@ export interface Measurement {
   peak: number | undefined;
 }
 
-export type Difference = 'smooth-stutters' | 'yes-failed' | 'yes-silent' | 'no-works';
+export type Difference =
+  'smooth-stutters' | 'unsmooth-plays' | 'yes-failed' | 'yes-silent' | 'no-works';
 
 export interface Verdict {
   outcome: Outcome;
@@ -101,6 +102,7 @@ function differenceOf(claim: Claim, outcome: Outcome): Difference | undefined {
   }
   if (outcome === 'stutters') return claim.smooth ? 'smooth-stutters' : undefined;
   if (claim.answer !== 'yes') return undefined;
+  if (outcome === 'plays') return claim.smooth === false ? 'unsmooth-plays' : undefined;
   if (outcome === 'no-sound') return 'yes-silent';
   return outcome === 'fails' ? 'yes-failed' : undefined;
 }

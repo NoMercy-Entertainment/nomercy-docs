@@ -57,7 +57,7 @@ const input: SaveInput = {
 
 test('writes the run, the device model and every raw play', () => {
   const file = buildSave(input);
-  assert.equal(file.schema, 1);
+  assert.equal(file.schema, 2);
   assert.deepEqual(file.page, { name: 'device-check', commit: 'abc1234' });
   assert.equal(file.run.ended, 'stopped');
   assert.equal(file.run.clipsTested, 1);
@@ -110,6 +110,12 @@ test('reads system and browser from a user agent', () => {
   const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/26.0 Safari/605.1.15';
   assert.equal(readAgent(mac, 5).system.name, 'iPadOS');
   assert.equal(readAgent(mac, 0).system.name, 'macOS');
+});
+
+test('names Brave, which calls itself Chrome in the user agent', () => {
+  const brave = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/159.0 Safari/537.36';
+  assert.deepEqual(readAgent(brave, 0, true).browser, { name: 'Brave', version: '159.0' });
+  assert.equal(readAgent(brave, 0).browser.name, 'Chrome');
 });
 
 function ways(over: Partial<Ways>, log: string[]): Ways {
