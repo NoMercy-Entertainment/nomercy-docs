@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { clip, measured } from './fixtures.ts';
 import { runClips, type RunParts } from './run.ts';
 import type { Row } from './summary.ts';
+import type { Route } from './verdict.ts';
 
 const clips = [clip({ name: 'first' }), clip({ name: 'second' })];
 
@@ -59,6 +60,38 @@ test('a browser that reads every picture back as black fails no clip for it', as
 
 test('a black picture fails a clip when the warm-up picture could be read', async () => {
   assert.deepEqual(await outcomesFor([120, 120, 0]), ['plays', 'fails']);
+});
+
+async function outcomesByPeak(plays: [Route, number][]): Promise<string[]> {
+  const outcomes: string[] = [];
+  const run = parts({
+    play: () => {
+      const [route, peak] = plays.shift() ?? ['file', 0];
+      return Promise.resolve(measured({ route, peak, shown: 90 }));
+    },
+    finished: (row) => outcomes.push(row.verdict.outcome),
+  });
+  await runClips(clips, run, new AbortController().signal);
+  return outcomes;
+}
+
+test('a route where nothing was ever heard calls no clip silent', async () => {
+  // The first play of each list is the warm-up.
+  const outcomes = await outcomesByPeak([
+    ['hls-managed', 0],
+    ['hls-managed', 0],
+    ['hls-managed', 0],
+  ]);
+  assert.deepEqual(outcomes, ['sound-untested', 'sound-untested']);
+});
+
+test('a silent clip has no sound on a route where sound was heard', async () => {
+  const outcomes = await outcomesByPeak([
+    ['hls-mse', 0.2],
+    ['hls-mse', 0],
+    ['file', 0],
+  ]);
+  assert.deepEqual(outcomes, ['no-sound', 'sound-untested']);
 });
 
 test('keeps every raw play of a clip and counts the plays a hidden page spoiled', async () => {

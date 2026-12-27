@@ -5,7 +5,14 @@
  */
 import type { Clip } from './clips.ts';
 import type { Row } from './summary.ts';
-import { betterOf, judge, type Claim, type Measurement, type Verdict } from './verdict.ts';
+import {
+  betterOf,
+  judge,
+  type Claim,
+  type Measurement,
+  type Route,
+  type Verdict,
+} from './verdict.ts';
 
 export interface RunParts {
   ask: (clip: Clip) => Promise<Claim>;
@@ -43,12 +50,25 @@ async function measure(play: Play): Promise<Pick<Row, 'verdict' | 'attempts'> | 
   return second && { verdict: betterOf(first, second), attempts: [first, second] };
 }
 
+type Believe = (run: Measurement) => Measurement;
+
+/** Leaves out of a measurement what this browser has not proven it can measure. */
+function believer(readsPicture: boolean): Believe {
+  // Some browsers hand Web Audio nothing from a stream, so only a heard route can prove silence.
+  const heard = new Set<Route | undefined>();
+  return (run) => {
+    if ((run.peak ?? 0) > 0) heard.add(run.route);
+    const peak = run.peak === 0 && !heard.has(run.route) ? undefined : run.peak;
+    return { ...run, peak, brightness: readsPicture ? run.brightness : null };
+  };
+}
+
 /** Everything known of one clip once it has played; `undefined` when the run was stopped. */
 async function testClip(
   clip: Clip,
   parts: RunParts,
   stop: AbortSignal,
-  readsPicture: boolean,
+  believe: Believe,
 ): Promise<Row | undefined> {
   const claim = await parts.ask(clip);
   const runs: Measurement[] = [];
@@ -57,7 +77,7 @@ async function testClip(
     const run = await playWhileVisible(clip, parts, stop, () => (interrupted += 1));
     if (!run) return undefined;
     runs.push(run);
-    return judge(clip, claim, readsPicture ? run : { ...run, brightness: null });
+    return judge(clip, claim, believe(run));
   });
   return result && { clip, claim, ...result, runs, interrupted };
 }
@@ -67,11 +87,12 @@ export async function runClips(clips: Clip[], parts: RunParts, stop: AbortSignal
   const [warmUp] = clips;
   const first = warmUp && (await playWhileVisible(warmUp, parts, stop));
   // Some browsers read every hardware-decoded picture back as black, so only a proven read counts.
-  const readsPicture = (first?.brightness ?? 0) > 0;
+  const believe = believer((first?.brightness ?? 0) > 0);
+  if (first) believe(first);
   for (const [index, clip] of clips.entries()) {
     if (stop.aborted) return;
     parts.started(clip, index);
-    const row = await testClip(clip, parts, stop, readsPicture);
+    const row = await testClip(clip, parts, stop, believe);
     if (!row) return;
     parts.finished(row);
   }
