@@ -9,6 +9,7 @@ import { clip, measured } from './fixtures.ts';
 import { runClips, type RunParts } from './run.ts';
 import type { Row } from './summary.ts';
 import type { Route } from './verdict.ts';
+import type { Way } from './ways.ts';
 
 const clips = [clip({ name: 'first' }), clip({ name: 'second' })];
 
@@ -16,6 +17,7 @@ function parts(over: Partial<RunParts> = {}): RunParts & { done: string[] } {
   const done: string[] = [];
   return {
     ask: () => Promise.resolve({ answer: 'yes' }),
+    ways: () => Promise.resolve(['element']),
     play: () => Promise.resolve(measured()),
     visible: () => Promise.resolve(new AbortController().signal),
     started: () => undefined,
@@ -164,6 +166,40 @@ test('a clip that stutters twice keeps the run with the most frames', async () =
 test('a clip that plays is not played again', async () => {
   const [row] = await shownRuns([90, 90]);
   assert.equal(row?.attempts, undefined);
+});
+
+/** A browser with its own HLS: the first number of `native` is the warm-up. */
+async function bothRoutes(native: number[]): Promise<{ row: Row | undefined; played: Way[] }> {
+  const rows: Row[] = [];
+  const played: Way[] = [];
+  const run = parts({
+    ways: () => Promise.resolve(['element', 'hls.js']),
+    play: (_entry, _signal, way) => {
+      played.push(way);
+      const measurement =
+        way === 'element'
+          ? measured({ route: 'native-hls', shown: native.shift() ?? 90 })
+          : measured({ route: 'hls-managed', speed: 0 });
+      return Promise.resolve(measurement);
+    },
+    finished: (row) => rows.push(row),
+  });
+  await runClips([clip()], run, new AbortController().signal);
+  return { row: rows[0], played };
+}
+
+test('plays natively, then through hls.js, and the native play decides', async () => {
+  const { row, played } = await bothRoutes([90, 90]);
+  assert.deepEqual(played, ['element', 'element', 'hls.js']);
+  assert.equal(row?.verdict.outcome, 'plays');
+  assert.equal(row?.runs?.length, 1);
+  assert.equal(row?.otherRoute?.route, 'hls-managed');
+});
+
+test('a stutter is played again natively, and hls.js still plays once', async () => {
+  const { row, played } = await bothRoutes([90, 23, 90]);
+  assert.deepEqual(played, ['element', 'element', 'element', 'hls.js']);
+  assert.equal(row?.runs?.length, 2);
 });
 
 test('keeps no result for the clip that Stop cut off', async () => {

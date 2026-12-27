@@ -57,7 +57,7 @@ const input: SaveInput = {
 
 test('writes the run, the device model and every raw play', () => {
   const file = buildSave(input);
-  assert.equal(file.schema, 2);
+  assert.equal(file.schema, 3);
   assert.deepEqual(file.page, { name: 'device-check', commit: 'abc1234' });
   assert.equal(file.run.ended, 'stopped');
   assert.equal(file.run.clipsTested, 1);
@@ -84,6 +84,18 @@ test('writes the run, the device model and every raw play', () => {
     errorText: 'DEMUXER_ERROR',
     downloadFailed: false,
   });
+});
+
+test('saves both routes of a clip and does not count the second as a retry', () => {
+  const native: Measurement = { ...play, route: 'native-hls' };
+  const rows = input.rows.map((row) => ({ ...row, runs: [native], otherRoute: play }));
+  const [result] = buildSave({ ...input, rows }).results;
+  assert.deepEqual(
+    result?.plays.map((saved) => saved.route),
+    ['native-hls', 'hls-managed'],
+  );
+  assert.equal(result?.route, 'native-hls');
+  assert.equal(result?.retries, 0);
 });
 
 test('keeps a missing model as null', () => {

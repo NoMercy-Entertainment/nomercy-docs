@@ -3,11 +3,14 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE for details.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { supportsNativeHls } from '@nomercy-entertainment/nomercy-player-core';
+
 import { startAllowed } from '../autoplay.ts';
 import { fetchClip } from '../download.ts';
 import { countShown } from '../frames.ts';
 import { checkEveryMs, startLimitMs } from '../settings.ts';
 import { playSeconds, type Measurement, type Route } from '../verdict.ts';
+import { playWays, type Way } from '../ways.ts';
 import type { Ear, Listening } from './sound.ts';
 
 interface Source {
@@ -68,8 +71,20 @@ function attachFile(video: HTMLVideoElement, url: string, typed: Blob | undefine
   return { route, failure: () => failure, release };
 }
 
-async function attach(video: HTMLVideoElement, url: string, typed?: Blob): Promise<Source> {
-  const stream = url.endsWith('.m3u8') ? await attachStream(video, url) : undefined;
+/** The player's own choice between the browser's HLS and hls.js. */
+export async function waysFor(video: HTMLVideoElement, url: string): Promise<Way[]> {
+  if (!url.endsWith('.m3u8')) return playWays(false, false, false);
+  const { default: Hls } = await import('hls.js');
+  return playWays(true, supportsNativeHls(video), Hls.isSupported());
+}
+
+async function attach(
+  video: HTMLVideoElement,
+  url: string,
+  way: Way,
+  typed: Blob | undefined,
+): Promise<Source> {
+  const stream = way === 'hls.js' ? await attachStream(video, url) : undefined;
   return stream ?? attachFile(video, url, typed);
 }
 
@@ -179,12 +194,13 @@ function marked(source: Source, run: Measurement): Measurement {
 export async function playClip(
   video: HTMLVideoElement,
   url: string,
+  way: Way,
   ear: Ear,
   signal: AbortSignal,
 ): Promise<Measurement> {
   const clip = await fetchClip(url, signal);
   if (clip.reason) return { ...failed(clip.reason), lost: true };
-  const source = await attach(video, url, clip.file);
+  const source = await attach(video, url, way, clip.file);
   let hearing = ear.listen();
   const { route } = source;
   const since = performance.now();

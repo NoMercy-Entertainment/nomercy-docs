@@ -13,7 +13,7 @@ import {
   watchVisibility,
   type DeviceFacts,
 } from '@/lib/device-check/browser/page';
-import { playClip } from '@/lib/device-check/browser/play';
+import { playClip, waysFor } from '@/lib/device-check/browser/play';
 import { createEar } from '@/lib/device-check/browser/sound';
 import { readClips, selectClips, type Clip, type RunMode } from '@/lib/device-check/clips';
 import { runClips } from '@/lib/device-check/run';
@@ -126,6 +126,10 @@ function watchPage(update: Update) {
   });
 }
 
+function urlOf(clip: Clip): string {
+  return new URL(clip.file, clipsBaseUrl).href;
+}
+
 async function playAll(
   player: HTMLVideoElement,
   chosen: Clip[],
@@ -140,7 +144,8 @@ async function playAll(
     chosen,
     {
       ask: askBrowser,
-      play: (clip, stop) => playClip(player, new URL(clip.file, clipsBaseUrl).href, ear, stop),
+      ways: (clip) => waysFor(player, urlOf(clip)),
+      play: (clip, stop, way) => playClip(player, urlOf(clip), way, ear, stop),
       visible: watch.visible,
       started: (clip, index) => update(() => ({ clip, index: index + 1 })),
       finished: (row) =>

@@ -9,7 +9,7 @@ import type { Row } from './summary.ts';
 import type { Measurement } from './verdict.ts';
 
 /** Raise this when a field changes meaning, so old files stay readable. */
-export const schemaVersion = 2;
+export const schemaVersion = 3;
 
 export interface Visibility {
   at: string;
@@ -84,7 +84,8 @@ function clipOf({ name, group, codec, container, size, fps, hdr, layout, file }:
   return { name, group, codec, container, size, fps, hdr, layout, file };
 }
 
-function resultOf({ clip, claim, verdict, runs = [], interrupted = 0 }: Row) {
+function resultOf({ clip, claim, verdict, runs = [], otherRoute, interrupted = 0 }: Row) {
+  const plays = otherRoute ? [...runs, otherRoute] : runs;
   return {
     clip: clipOf(clip),
     browser: { answer: claim.answer, smooth: claim.smooth ?? null, asked: claim.asked ?? [] },
@@ -95,7 +96,7 @@ function resultOf({ clip, claim, verdict, runs = [], interrupted = 0 }: Row) {
     route: runs.at(-1)?.route ?? null,
     retries: Math.max(0, runs.length - 1),
     hiddenDuringRun: interrupted > 0,
-    plays: runs.map((run) => playOf(run, verdict.expectedFrames)),
+    plays: plays.map((run) => playOf(run, verdict.expectedFrames)),
   };
 }
 

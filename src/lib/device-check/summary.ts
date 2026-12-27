@@ -12,6 +12,8 @@ export interface Row {
   verdict: Verdict;
   /** Every play that counted, raw. */
   runs?: Measurement[];
+  /** The one play through the other route, where there are two; it decides nothing. */
+  otherRoute?: Measurement;
   /** Plays thrown away because the page was hidden while they ran. */
   interrupted?: number;
   /** Both verdicts of a clip that stuttered and was played again. */
