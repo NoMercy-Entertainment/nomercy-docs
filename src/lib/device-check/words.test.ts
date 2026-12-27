@@ -124,6 +124,8 @@ test('gives the reason of a clip that was not downloaded', () => {
 test('names a clip by format, size and frame rate', () => {
   const hevc = clip({ name: 'hevc-main10-1080p24', codec: 'hevc', size: '1080p', fps: 24 });
   assert.equal(clipLabel(hevc, t), 'HEVC Main 10, 1080p at 24 fps');
+  const open = clip({ name: 'hevc-cra-1080p24', codec: 'hevc', size: '1080p', fps: 24 });
+  assert.equal(clipLabel(open, t), 'HEVC open GOP, 1080p at 24 fps');
   const sound = clip({ name: 'audio-eac3-51', group: 'audio', codec: 'eac3', layout: '5.1' });
   assert.equal(clipLabel(sound, t), 'E-AC-3 sound, 5.1');
 });

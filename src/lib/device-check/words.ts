@@ -60,6 +60,7 @@ const profileNames: Record<string, string> = {
   '422': '4:2:2',
   '444': '4:4:4',
   interlaced: 'interlaced',
+  cra: 'open GOP',
 };
 
 /** The names the table gives the formats that have no profile word of their own. */
