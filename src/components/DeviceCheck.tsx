@@ -51,9 +51,9 @@ function Result({ rows, tested, run, facts }: ResultProps) {
   const title = status === 'idle' ? 'deviceCheck.matrix.before' : 'deviceCheck.results.title';
   return (
     <section aria-labelledby="device-result">
-      <h3 id="device-result" ref={heading} tabIndex={-1} className="scroll-mt-24">
+      <h2 id="device-result" ref={heading} tabIndex={-1} className="scroll-mt-24">
         {t(title)}
-      </h3>
+      </h2>
       {hasResult(status, tested.length) && (
         <Answer run={run} tested={tested} facts={facts ? factList(facts) : []} />
       )}
@@ -110,7 +110,8 @@ export function DeviceCheck() {
   const spinner = useLoader(!catalog && !error);
   const action = mainAction(progress.status, coverage(progress.status, progress.rows).lost.length);
   return (
-    <div>
+    // The site's green ring is 2.5 to 1 on white.
+    <div className="[&_:focus-visible]:outline-emerald-700 dark:[&_:focus-visible]:outline-emerald-500">
       {catalog && !spinner ? (
         <Controls
           catalog={catalog}

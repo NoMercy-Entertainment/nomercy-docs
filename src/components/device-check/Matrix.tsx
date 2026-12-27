@@ -93,7 +93,7 @@ function GridTable({
   if (!grid.lines.length) return null;
   return (
     <div>
-      <h4 className="mt-6 mb-2 font-semibold text-zinc-900 dark:text-white">{title}</h4>
+      <h3 className="mt-6 mb-2 font-semibold text-zinc-900 dark:text-white">{title}</h3>
       <table data-matrix className="border-collapse text-base sm:text-sm">
         <thead>
           <tr>
@@ -121,9 +121,9 @@ function Others({ rows }: { rows: Row[] }) {
   if (!rows.length) return null;
   return (
     <>
-      <h4 className="mt-6 mb-2 font-semibold text-zinc-900 dark:text-white">
+      <h3 className="mt-6 mb-2 font-semibold text-zinc-900 dark:text-white">
         {t('deviceCheck.matrix.others')}
-      </h4>
+      </h3>
       <ul className="grid gap-x-8 text-base text-zinc-700 sm:grid-cols-2 sm:text-sm dark:text-zinc-300">
         {rows.map((row) => (
           <li
