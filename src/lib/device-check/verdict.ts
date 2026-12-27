@@ -7,14 +7,28 @@ import type { Clip } from './clips.ts';
 
 export type Outcome = 'plays' | 'stutters' | 'no-sound' | 'sound-untested' | 'fails' | 'not-tested';
 
+/** One question put to one browser API, and the answer as it came. */
+export interface Asked {
+  api: string;
+  question: unknown;
+  answer: unknown;
+}
+
 export interface Claim {
   answer: 'yes' | 'maybe' | 'no';
   smooth?: boolean | undefined;
+  asked?: Asked[] | undefined;
 }
+
+/** How the clip reached the player: the file itself, the browser's own HLS, or hls.js. */
+export type Route = 'file' | 'native-hls' | 'hls-mse' | 'hls-managed';
 
 /** What really happened while the clip ran. */
 export interface Measurement {
   error: string;
+  route?: Route | undefined;
+  /** From the request to play until the picture or sound moved. */
+  startMs?: number | undefined;
   /** Media seconds per wall clock second. */
   speed: number;
   width: number;

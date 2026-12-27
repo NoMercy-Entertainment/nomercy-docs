@@ -4,13 +4,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import type { Clip } from './clips.ts';
-import type { Claim, Outcome, Verdict } from './verdict.ts';
+import type { Claim, Measurement, Outcome, Verdict } from './verdict.ts';
 
 export interface Row {
   clip: Clip;
   claim: Claim;
   verdict: Verdict;
-  /** Both runs of a clip that stuttered and was played again. */
+  /** Every play that counted, raw. */
+  runs?: Measurement[];
+  /** Plays thrown away because the page was hidden while they ran. */
+  interrupted?: number;
+  /** Both verdicts of a clip that stuttered and was played again. */
   attempts?: Verdict[];
 }
 

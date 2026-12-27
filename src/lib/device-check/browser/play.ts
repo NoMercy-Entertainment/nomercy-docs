@@ -6,10 +6,11 @@
 import { startAllowed } from '../autoplay.ts';
 import { countShown } from '../frames.ts';
 import { checkEveryMs, startLimitMs } from '../settings.ts';
-import { playSeconds, type Measurement } from '../verdict.ts';
+import { playSeconds, type Measurement, type Route } from '../verdict.ts';
 import type { Ear, Listening } from './sound.ts';
 
 interface Source {
+  route: Route;
   failure: () => string;
   release: () => void;
 }
@@ -38,7 +39,10 @@ async function attachStream(video: HTMLVideoElement, url: string): Promise<Sourc
   });
   hls.loadSource(url);
   hls.attachMedia(video);
-  return { failure: () => failure, release: () => hls.destroy() };
+  // hls.js takes ManagedMediaSource wherever the browser has it, unless told not to.
+  const managed = hls.config.preferManagedMediaSource && 'ManagedMediaSource' in window;
+  const route: Route = managed || !('MediaSource' in window) ? 'hls-managed' : 'hls-mse';
+  return { route, failure: () => failure, release: () => hls.destroy() };
 }
 
 function attachFile(video: HTMLVideoElement, url: string): Source {
@@ -48,7 +52,9 @@ function attachFile(video: HTMLVideoElement, url: string): Source {
   };
   video.addEventListener('error', failed);
   video.src = url;
-  return { failure: () => failure, release: () => video.removeEventListener('error', failed) };
+  const route: Route = url.endsWith('.m3u8') ? 'native-hls' : 'file';
+  const release = (): void => video.removeEventListener('error', failed);
+  return { route, failure: () => failure, release };
 }
 
 async function attach(video: HTMLVideoElement, url: string): Promise<Source> {
@@ -162,14 +168,17 @@ export async function playClip(
 ): Promise<Measurement> {
   const source = await attach(video, url);
   let hearing = ear.listen();
+  const { route } = source;
+  const since = performance.now();
   try {
     const started = await startAllowed(video, hearing, (current) =>
       start(video, source, current, signal),
     );
     hearing = started.hearing;
-    if (started.problem) return failed(started.problem);
+    const startMs = Math.round(performance.now() - since);
+    if (started.problem) return { ...failed(started.problem), route };
     const run = await observe(video, hearing, signal);
-    return { ...run, error: source.failure() };
+    return { ...run, route, startMs, error: source.failure() };
   } finally {
     hearing?.release();
     source.release();

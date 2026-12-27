@@ -35,13 +35,23 @@ function listenTo(context: AudioContext, source: AudioNode): Listening {
   };
 }
 
-const ears = new WeakMap<HTMLVideoElement, Ear>();
+interface Opened extends Ear {
+  /** Only works while a tap or click is being handled. */
+  wake: () => void;
+}
 
-function openEar(video: HTMLVideoElement): Ear {
+const ears = new WeakMap<HTMLVideoElement, Opened>();
+
+function openEar(video: HTMLVideoElement): Opened {
   const context = new AudioContext();
   // This reroutes the sound for good, and nothing is connected to the speakers.
   const source = context.createMediaElementSource(video);
   return {
+    wake: () => {
+      void context.resume();
+      // A phone lets an element play with sound later only if the tap touched it.
+      video.load();
+    },
     listen: () => {
       void context.resume();
       if (context.state !== 'running') return undefined;
@@ -57,6 +67,7 @@ export function createEar(video: HTMLVideoElement): Ear {
   try {
     const ear = ears.get(video) ?? openEar(video);
     ears.set(video, ear);
+    ear.wake();
     return ear;
   } catch {
     return deaf;

@@ -61,6 +61,24 @@ test('a black picture fails a clip when the warm-up picture could be read', asyn
   assert.deepEqual(await outcomesFor([120, 120, 0]), ['plays', 'fails']);
 });
 
+test('keeps every raw play of a clip and counts the plays a hidden page spoiled', async () => {
+  const hidden = new AbortController();
+  const rows: Row[] = [];
+  let calls = 0;
+  const run = parts({
+    visible: () => Promise.resolve(calls === 1 ? hidden.signal : new AbortController().signal),
+    play: () => {
+      calls += 1;
+      if (calls === 2) hidden.abort();
+      return Promise.resolve(measured({ shown: 10 }));
+    },
+    finished: (row) => rows.push(row),
+  });
+  await runClips(clips.slice(0, 1), run, new AbortController().signal);
+  assert.equal(rows[0]?.runs?.length, 2);
+  assert.equal(rows[0]?.interrupted, 1);
+});
+
 test('plays a clip again when the page was hidden while it ran', async () => {
   const hidden = new AbortController();
   const played: string[] = [];

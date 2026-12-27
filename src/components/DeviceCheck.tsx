@@ -18,7 +18,7 @@ import { Export } from './device-check/Export';
 import { factList, Facts } from './device-check/Facts';
 import { Matrix } from './device-check/Matrix';
 import { Running } from './device-check/Running';
-import { useCatalog, useRun, type Progress, type Status } from './device-check/useDeviceCheck';
+import { useCatalog, useRun, type Progress } from './device-check/useDeviceCheck';
 import { Wrong } from './device-check/Wrong';
 
 type Loaded = ReturnType<typeof useCatalog>;
@@ -27,11 +27,12 @@ interface ResultProps {
   /** One per clip of the run, or of the run that would start. */
   rows: Row[];
   tested: Row[];
-  status: Status;
+  run: Progress;
   facts: Loaded['facts'];
 }
 
-function Result({ rows, tested, status, facts }: ResultProps) {
+function Result({ rows, tested, run, facts }: ResultProps) {
+  const { status } = run;
   if (!rows.length) return null;
   const finished = (status === 'done' || status === 'stopped') && tested.length > 0;
   const sentences = finished ? summarySentences(summarize(tested), t) : [];
@@ -48,11 +49,9 @@ function Result({ rows, tested, status, facts }: ResultProps) {
       <div className="not-prose mt-4">
         <Matrix rows={rows} />
         <Wrong rows={tested} />
-        {finished && (
-          <div className="mt-6">
-            <Export report={report} facts={facts} rows={tested} />
-          </div>
-        )}
+        <div className="mt-6">
+          <Export report={report} run={run} rows={tested} />
+        </div>
       </div>
     </section>
   );
@@ -106,7 +105,7 @@ export function DeviceCheck() {
       <Result
         rows={shownRows(catalog, mode, progress)}
         tested={progress.rows}
-        status={progress.status}
+        run={progress}
         facts={facts}
       />
     </div>

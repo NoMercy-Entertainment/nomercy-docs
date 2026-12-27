@@ -6,6 +6,8 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
 import { askBrowser } from '@/lib/device-check/browser/ask';
+import { keepAwake } from '@/lib/device-check/browser/awake';
+import { readDeviceDetails } from '@/lib/device-check/browser/device';
 import {
   readDeviceFacts,
   watchVisibility,
@@ -15,6 +17,7 @@ import { playClip } from '@/lib/device-check/browser/play';
 import { createEar } from '@/lib/device-check/browser/sound';
 import { readClips, selectClips, type Clip, type RunMode } from '@/lib/device-check/clips';
 import { runClips } from '@/lib/device-check/run';
+import type { DeviceDetails, Visibility } from '@/lib/device-check/save';
 import { clipsBaseUrl } from '@/lib/device-check/settings';
 import type { Row } from '@/lib/device-check/summary';
 import { judge } from '@/lib/device-check/verdict';
@@ -38,6 +41,12 @@ export interface Progress {
   clips: Clip[];
   rows: Row[];
   announcement: string;
+  mode: RunMode;
+  startedAt: string;
+  endedAt: string;
+  visibility: Visibility[];
+  /** Read when the run ends, so saving needs no wait after the tap. */
+  device: DeviceDetails | undefined;
 }
 
 const idle: Progress = {
@@ -48,6 +57,11 @@ const idle: Progress = {
   clips: [],
   rows: [],
   announcement: '',
+  mode: 'quick',
+  startedAt: '',
+  endedAt: '',
+  visibility: [],
+  device: undefined,
 };
 const announceEvery = 0.25;
 
@@ -106,6 +120,7 @@ function watchPage(update: Update) {
     const status = hidden ? 'paused' : 'running';
     update((now) => ({
       status,
+      visibility: [...now.visibility, { at: new Date().toISOString(), hidden }],
       announcement: hidden ? t('deviceCheck.announce.paused') : now.announcement,
     }));
   });
@@ -120,6 +135,7 @@ async function playAll(
   // Opened before the first await, while the click still counts.
   const ear = createEar(player);
   const watch = watchPage(update);
+  const release = keepAwake();
   await runClips(
     chosen,
     {
@@ -136,6 +152,21 @@ async function playAll(
     signal,
   );
   watch.release();
+  release();
+}
+
+async function finish(update: Update, stopped: boolean): Promise<void> {
+  const endedAt = new Date().toISOString();
+  const status = stopped ? 'stopped' : 'done';
+  // Without the details the result can still be saved; the file then says `device: null`.
+  const device = await readDeviceDetails().catch(() => undefined);
+  update(() => ({
+    status,
+    endedAt,
+    device,
+    clip: undefined,
+    announcement: t(`deviceCheck.announce.${status}`),
+  }));
 }
 
 export function useRun(video: RefObject<HTMLVideoElement | null>) {
@@ -154,14 +185,11 @@ export function useRun(video: RefObject<HTMLVideoElement | null>) {
       const stop = new AbortController();
       stopper.current = stop;
       const announcement = t('deviceCheck.announce.started', { total: String(total) });
-      setProgress({ ...idle, status: 'running', total, clips: chosen, announcement });
+      const startedAt = new Date().toISOString();
+      const run = { total, clips: chosen, announcement, mode, startedAt };
+      setProgress({ ...idle, ...run, status: 'running' });
       await playAll(player, chosen, update, stop.signal);
-      const status = stop.signal.aborted ? 'stopped' : 'done';
-      update(() => ({
-        status,
-        clip: undefined,
-        announcement: t(`deviceCheck.announce.${status}`),
-      }));
+      await finish(update, stop.signal.aborted);
     },
     [update, video],
   );

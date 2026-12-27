@@ -20,6 +20,7 @@ async function playWhileVisible(
   clip: Clip,
   parts: RunParts,
   stop: AbortSignal,
+  spoiled: () => void = () => undefined,
 ): Promise<Measurement | undefined> {
   while (!stop.aborted) {
     const hidden = await parts.visible(stop);
@@ -27,6 +28,7 @@ async function playWhileVisible(
     const run = await parts.play(clip, AbortSignal.any([stop, hidden]));
     // A clip that ran in a hidden page stutters for the wrong reason, so it plays again.
     if (!hidden.aborted && !stop.aborted) return run;
+    if (!stop.aborted) spoiled();
   }
   return undefined;
 }
@@ -41,6 +43,25 @@ async function measure(play: Play): Promise<Pick<Row, 'verdict' | 'attempts'> | 
   return second && { verdict: betterOf(first, second), attempts: [first, second] };
 }
 
+/** Everything known of one clip once it has played; `undefined` when the run was stopped. */
+async function testClip(
+  clip: Clip,
+  parts: RunParts,
+  stop: AbortSignal,
+  readsPicture: boolean,
+): Promise<Row | undefined> {
+  const claim = await parts.ask(clip);
+  const runs: Measurement[] = [];
+  let interrupted = 0;
+  const result = await measure(async () => {
+    const run = await playWhileVisible(clip, parts, stop, () => (interrupted += 1));
+    if (!run) return undefined;
+    runs.push(run);
+    return judge(clip, claim, readsPicture ? run : { ...run, brightness: null });
+  });
+  return result && { clip, claim, ...result, runs, interrupted };
+}
+
 export async function runClips(clips: Clip[], parts: RunParts, stop: AbortSignal): Promise<void> {
   // The first clip plays while the page is still settling, so its result is thrown away.
   const [warmUp] = clips;
@@ -50,12 +71,8 @@ export async function runClips(clips: Clip[], parts: RunParts, stop: AbortSignal
   for (const [index, clip] of clips.entries()) {
     if (stop.aborted) return;
     parts.started(clip, index);
-    const claim = await parts.ask(clip);
-    const result = await measure(async () => {
-      const run = await playWhileVisible(clip, parts, stop);
-      return run && judge(clip, claim, readsPicture ? run : { ...run, brightness: null });
-    });
-    if (!result) return;
-    parts.finished({ clip, claim, ...result });
+    const row = await testClip(clip, parts, stop, readsPicture);
+    if (!row) return;
+    parts.finished(row);
   }
 }

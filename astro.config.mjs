@@ -3,6 +3,7 @@ import { defineConfig } from "astro/config";
 import react from "@astrojs/react";
 import mdx from "@astrojs/mdx";
 import tailwindcss from "@tailwindcss/vite";
+import { execSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,6 +14,16 @@ import { rehypePlugins } from "./src/lib/mdx/rehype.ts";
 import { recmaPlugins } from "./src/lib/mdx/recma.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// The device check writes the commit it was built from into saved result files.
+function commit() {
+  try {
+    return execSync("git rev-parse --short HEAD", { cwd: __dirname }).toString().trim();
+  } catch {
+    return "unknown";
+  }
+}
+process.env.PUBLIC_DOCS_COMMIT ??= commit();
 
 // https://astro.build/config
 export default defineConfig({
