@@ -1,0 +1,174 @@
+/*
+ * Copyright (c) NoMercy Entertainment
+ * Licensed under the Apache License, Version 2.0. See LICENSE for details.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+
+import { askBrowser } from '@/lib/device-check/browser/ask';
+import {
+  readDeviceFacts,
+  watchVisibility,
+  type DeviceFacts,
+} from '@/lib/device-check/browser/page';
+import { playClip } from '@/lib/device-check/browser/play';
+import { createEar } from '@/lib/device-check/browser/sound';
+import {
+  overviewClips,
+  readClips,
+  selectClips,
+  type Clip,
+  type RunMode,
+} from '@/lib/device-check/clips';
+import { runClips } from '@/lib/device-check/run';
+import { clipsBaseUrl } from '@/lib/device-check/settings';
+import type { Row } from '@/lib/device-check/summary';
+import { judge } from '@/lib/device-check/verdict';
+import { t } from '@/lib/i18n';
+
+export type Status = 'idle' | 'running' | 'paused' | 'stopped' | 'done';
+
+export interface Catalog {
+  clips: Clip[];
+  sizes: Record<string, number>;
+  overview: Row[];
+}
+
+export interface Progress {
+  status: Status;
+  index: number;
+  total: number;
+  clip: Clip | undefined;
+  rows: Row[];
+  announcement: string;
+}
+
+const idle: Progress = {
+  status: 'idle',
+  index: 0,
+  total: 0,
+  clip: undefined,
+  rows: [],
+  announcement: '',
+};
+const announceEvery = 0.25;
+
+async function fetchJson(file: string): Promise<unknown> {
+  const response = await fetch(new URL(file, clipsBaseUrl));
+  if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
+  return response.json();
+}
+
+async function fetchSizes(): Promise<Record<string, number>> {
+  // Without the size list the test still runs; only the download size is left out.
+  const json = await fetchJson('sizes.json').catch(() => ({}));
+  const entries = typeof json === 'object' && json ? Object.entries(json) : [];
+  return Object.fromEntries(entries.filter((entry) => typeof entry[1] === 'number'));
+}
+
+async function loadCatalog(): Promise<Catalog> {
+  const [json, sizes] = await Promise.all([fetchJson('clips.json'), fetchSizes()]);
+  const clips = readClips(json);
+  if (!clips.length) throw new Error('clips.json has no clips');
+  const overview = await Promise.all(
+    overviewClips(clips).map(async (clip) => ({
+      clip,
+      claim: await askBrowser(clip),
+      verdict: judge(clip, { answer: 'no' }, undefined),
+    })),
+  );
+  return { clips, sizes, overview };
+}
+
+export function useCatalog() {
+  const [facts, setFacts] = useState<DeviceFacts>();
+  const [catalog, setCatalog] = useState<Catalog>();
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    setError('');
+    loadCatalog().then(setCatalog, (reason: unknown) => setError(String(reason)));
+  }, []);
+  useEffect(() => {
+    void readDeviceFacts().then(setFacts);
+    load();
+  }, [load]);
+  return { facts, catalog, error, retry: load };
+}
+
+function announceAfter(done: number, total: number): string | undefined {
+  const step = Math.max(1, Math.round(total * announceEvery));
+  if (done % step !== 0 || done === total) return undefined;
+  return t('deviceCheck.announce.part', { index: String(done), total: String(total) });
+}
+
+type Update = (change: (now: Progress) => Partial<Progress>) => void;
+
+function watchPage(update: Update) {
+  return watchVisibility((hidden) => {
+    const status = hidden ? 'paused' : 'running';
+    update((now) => ({
+      status,
+      announcement: hidden ? t('deviceCheck.announce.paused') : now.announcement,
+    }));
+  });
+}
+
+async function playAll(
+  player: HTMLVideoElement,
+  chosen: Clip[],
+  update: Update,
+  signal: AbortSignal,
+): Promise<void> {
+  // Opened before the first await, while the click still counts.
+  const ear = createEar(player);
+  const watch = watchPage(update);
+  await runClips(
+    chosen,
+    {
+      ask: askBrowser,
+      play: (clip, stop) => playClip(player, new URL(clip.file, clipsBaseUrl).href, ear, stop),
+      visible: watch.visible,
+      started: (clip, index) => update(() => ({ clip, index: index + 1 })),
+      finished: (row) =>
+        update((now) => ({
+          rows: [...now.rows, row],
+          announcement: announceAfter(now.rows.length + 1, chosen.length) ?? now.announcement,
+        })),
+    },
+    signal,
+  );
+  watch.release();
+}
+
+export function useRun(video: RefObject<HTMLVideoElement | null>) {
+  const [progress, setProgress] = useState<Progress>(idle);
+  const stopper = useRef<AbortController>(null);
+  const update = useCallback<Update>((change) => {
+    setProgress((now) => ({ ...now, ...change(now) }));
+  }, []);
+
+  const start = useCallback(
+    async (clips: Clip[], mode: RunMode) => {
+      const player = video.current;
+      if (!player) return;
+      const chosen = selectClips(clips, mode);
+      const total = chosen.length;
+      const stop = new AbortController();
+      stopper.current = stop;
+      const announcement = t('deviceCheck.announce.started', { total: String(total) });
+      setProgress({ ...idle, status: 'running', total, announcement });
+      await playAll(player, chosen, update, stop.signal);
+      const status = stop.signal.aborted ? 'stopped' : 'done';
+      update(() => ({
+        status,
+        clip: undefined,
+        announcement: t(`deviceCheck.announce.${status}`),
+      }));
+    },
+    [update, video],
+  );
+
+  const stopRun = useCallback(() => stopper.current?.abort(), []);
+  useEffect(() => stopRun, [stopRun]);
+  return { progress, start, stop: stopRun };
+}

@@ -5753,6 +5753,18 @@
     "order": 51
   },
   {
+    "id": "nomercy-video-player/en\\device-check.mdx",
+    "title": "Device check",
+    "description": "Test which video, sound and file formats this browser really plays.",
+    "category": "Tools",
+    "section": "Video Player",
+    "product": "nomercy-video-player",
+    "tags": [],
+    "url": "/nomercy-video-player/device-check",
+    "content": "; see what this browser says it can play, then let it prove it with short test clips. why a browser can be wrong a browser answers from what it knows about its decoders, before it has played anything. the answer depends on the graphics chip, the driver, the operating system and the screen. only playing a clip shows the result. without graphics acceleration a browser can say no to a format it plays with it. firefox does this for hevc. if hevc fails here, turn graphics acceleration on and test again. the test plays each file directly in the browser. hls streams go through hls.js. a format that fails here can still play in a site that brings its own player for it. what the words mean | word | meaning | | ---------------- | ------------------------------------------------------- | | plays | the clip ran at full speed and its sound was there. | | stutters | the clip ran, but fewer than 9 of 10 frames were shown. | | no sound | the clip ran, but its sound track stayed silent. | | sound not tested | the clip ran, but this browser could not check sound. | | does not play | the clip did not start, stood still or had no picture. | | not tested | the clip was not part of this run. | a row is marked when the browser's answer and the result differ. you hear nothing during the test. the sound goes to an analyser in the page instead of your speakers. for the stream formats the player accepts, see the streams reference.",
+    "order": 52
+  },
+  {
     "id": "nomercy-video-player/en\\native\\quickstart.mdx",
     "title": "Native quickstart",
     "description": "One dependency and one view, on Android, the desktop, iOS and tvOS.",
@@ -5762,7 +5774,7 @@
     "tags": [],
     "url": "/nomercy-video-player/native/quickstart",
     "content": "the native video player is the same library as the web one, ported rather than reimplemented. same method names, same events, same error codes. all of it generated from one contract and checked against it on every build. what differs is the toolkit underneath. android and the desktop draw in compose, apple draws in swiftui. both mount the same engine. android and desktop one coordinate for the engine, one for the chrome. an application that already draws its own controls takes the first and leaves the second. then one view. reads the device it is on and mounts the touch chrome or the focus chrome accordingly, so the same call is a phone player and a television player with different hands on it. :::snippetfile=\"kotlin-quickstart\" ::: the engine is on android and on the desktop. both implement the same , so everything above the seam is identical and the only per-platform line is the one that constructs the engine. what the desktop needs installed nothing. the desktop engine decodes through libmpv. libmpv arrives with the dependency rather than from the machine. the first time a player is constructed, the library does three things: - fetches the prebuilt runtime for that operating system and architecture - checks it against the digest it was published with - unpacks it into a per-user cache later runs read the unpacked copy. a libmpv installation on the machine is used only when there is no payload for the platform yet. that way one build behaves the same on every machine, rather than inheriting whichever version somebody had lying around. to supply your own, point at a directory holding it. that one is taken instead, with the digest check and download skipped. ios and tvos the swift package manifest lives in the folder of the repository, not at its root, so swiftpm cannot resolve it from the repository url. check out a release tag, then add that folder as a local package. setting makes the manifest download the checksummed engine framework published with the tag instead of looking for a local build. link , the drop-in product, to your target. an application that draws its own chrome links , the headless engine, instead. draws the controls and reads everything it shows off the object you hand it. is the projection it observes, and it forwards to anything conforming to , which has eight members. :::snippetfile=\"swift-quickstart\" ::: apple gets swiftui rather than compose because an application already drawing its chrome in swiftui does not want a second toolkit in the process. next the methods reference lists every call the video surface answers for, and the migration guide covers moving an app off its own embedded player.",
-    "order": 52
+    "order": 53
   },
   {
     "id": "nomercy-video-player/en\\native\\migration.mdx",
@@ -5774,7 +5786,7 @@
     "tags": [],
     "url": "/nomercy-video-player/native/migration",
     "content": "most apps arrive here with a player already in them: an exoplayer wired directly into a screen, or an avplayer with hand-drawn controls. the move is not a rewrite. the engine you have keeps decoding; what changes is who owns the state above it and who draws the controls. what to delete the parts worth removing are the ones this library already answers for, and the list is longer than it looks. - anything tracking whether playback is running - anything converting a position into a progress fraction - anything remembering a selected subtitle across a track change - anything deciding when the controls hide those are the four places two clients of the same server drift apart, and the four the library holds one answer for. keep your engine setup, your data source, your auth headers and your surface. kotlin wrap the engine you already build rather than replacing it. is a , so everything the core reference lists is on it. where your screen read , read or collect . where it called , call and let the announcement reach anything else listening. swap your controls last. takes the player and an optional surface, and a screen can mount it beside its own chrome while you move one control at a time. swift conform what you have to rather than adopting a new engine. it is eight members: - the - an observe callback - three transport calls - three selection calls hand that to and the chrome works over it. the engine adapter for the kotlin core is not shipped yet. until it is, an apple app conforms its own avfoundation code to and gets the full chrome over it, which is the path the quickstart shows. what you gain by moving plugins. once the player owns the state, a feature is a plugin rather than a change to a screen: it registers, listens, contributes ui, and unregisters cleanly. the plugin scaffold is a working one to copy, and the shipped testing kit tests it without a device.",
-    "order": 53
+    "order": 54
   },
   {
     "id": "nomercy-video-player/en\\native\\methods.mdx",
@@ -5786,7 +5798,7 @@
     "tags": [],
     "url": "/nomercy-video-player/native/methods",
     "content": "the video player answers for 157 methods. each is the same name, the same arguments and the same return on kotlin and swift as on the web, because all three are generated from one contract and checked against it. kotlin uses the bare-noun getter and setter pair the web contract defines: reads and writes. swift sees the same two through objective-c interop with the argument label spelled out. / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial / / partial /",
-    "order": 54
+    "order": 55
   },
   {
     "id": "nomercy-video-player/en\\native\\events.mdx",
@@ -5798,6 +5810,6 @@
     "tags": [],
     "url": "/nomercy-video-player/native/events",
     "content": "the video surface announces 20 events. subscribe with the typed key rather than the string: the key carries the payload type, so a rename becomes a compile error instead of a listener that never fires. the events are the cancellable seam. they are dispatched directly rather than through the emitter, so a firehose subscription does not see them and anything watching for one has to subscribe by name. | event | payload | | --- | --- | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | | |",
-    "order": 55
+    "order": 56
   }
 ]

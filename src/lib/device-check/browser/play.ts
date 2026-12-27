@@ -1,0 +1,178 @@
+/*
+ * Copyright (c) NoMercy Entertainment
+ * Licensed under the Apache License, Version 2.0. See LICENSE for details.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { startAllowed } from '../autoplay.ts';
+import { countShown } from '../frames.ts';
+import { checkEveryMs, startLimitMs } from '../settings.ts';
+import { playSeconds, type Measurement } from '../verdict.ts';
+import type { Ear, Listening } from './sound.ts';
+
+interface Source {
+  failure: () => string;
+  release: () => void;
+}
+
+const startedAt = 0.2;
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(done, ms);
+    signal.addEventListener('abort', done, { once: true });
+    function done(): void {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
+    }
+  });
+}
+
+async function attachStream(video: HTMLVideoElement, url: string): Promise<Source | undefined> {
+  const { default: Hls } = await import('hls.js');
+  if (!Hls.isSupported()) return undefined;
+  let failure = '';
+  const hls = new Hls({ maxBufferLength: 6 });
+  hls.on(Hls.Events.ERROR, (_event, data) => {
+    if (data.fatal) failure = `${data.details}: ${data.error.message}`;
+  });
+  hls.loadSource(url);
+  hls.attachMedia(video);
+  return { failure: () => failure, release: () => hls.destroy() };
+}
+
+function attachFile(video: HTMLVideoElement, url: string): Source {
+  let failure = '';
+  const failed = (): void => {
+    failure = `${video.error?.code ?? 0}: ${video.error?.message ?? ''}`;
+  };
+  video.addEventListener('error', failed);
+  video.src = url;
+  return { failure: () => failure, release: () => video.removeEventListener('error', failed) };
+}
+
+async function attach(video: HTMLVideoElement, url: string): Promise<Source> {
+  const stream = url.endsWith('.m3u8') ? await attachStream(video, url) : undefined;
+  return stream ?? attachFile(video, url);
+}
+
+/** Runs for `ms`, sampling the sound at every step. */
+async function watch(
+  ms: number,
+  hearing: Listening | undefined,
+  signal: AbortSignal,
+): Promise<void> {
+  const until = performance.now() + ms;
+  while (!signal.aborted && performance.now() < until) {
+    await pause(checkEveryMs, signal);
+    hearing?.sample();
+  }
+}
+
+async function start(
+  video: HTMLVideoElement,
+  source: Source,
+  hearing: Listening | undefined,
+  signal: AbortSignal,
+): Promise<string> {
+  let refused = '';
+  video.play().catch((reason: unknown) => {
+    refused = String(reason);
+  });
+  const deadline = performance.now() + startLimitMs;
+  while (!signal.aborted && performance.now() < deadline) {
+    if (video.currentTime >= startedAt) return '';
+    if (source.failure() || refused) break;
+    await watch(checkEveryMs, hearing, signal);
+  }
+  return source.failure() || refused || 'did not start in time';
+}
+
+function readBrightness(video: HTMLVideoElement): number | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = 32;
+  canvas.height = 18;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context || !video.videoWidth) return null;
+  try {
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const sum = data.reduce((total, value, index) => (index % 4 === 3 ? total : total + value), 0);
+    return Math.round(sum / (canvas.width * canvas.height * 3));
+  } catch {
+    // Some browsers do not let a page read protected or HDR frames; the check is then skipped.
+    return null;
+  }
+}
+
+function frameCounts(video: HTMLVideoElement): { total: number; dropped: number } | undefined {
+  if (typeof video.getVideoPlaybackQuality !== 'function') return undefined;
+  const quality = video.getVideoPlaybackQuality();
+  return { total: quality.totalVideoFrames, dropped: quality.droppedVideoFrames };
+}
+
+function soundBytes(video: HTMLVideoElement): number | undefined {
+  const bytes: unknown = Reflect.get(video, 'webkitAudioDecodedByteCount');
+  return typeof bytes === 'number' ? bytes : undefined;
+}
+
+async function observe(
+  video: HTMLVideoElement,
+  hearing: Listening | undefined,
+  signal: AbortSignal,
+): Promise<Measurement> {
+  const before = frameCounts(video);
+  const from = video.currentTime;
+  const since = performance.now();
+  const stopCounting = countShown(video);
+  await watch(playSeconds * 1000, hearing, signal);
+  const shown = stopCounting();
+  const after = frameCounts(video);
+  return {
+    error: '',
+    speed: (video.currentTime - from) / ((performance.now() - since) / 1000),
+    width: video.videoWidth,
+    frames: after && before ? after.total - before.total : undefined,
+    dropped: after && before ? after.dropped - before.dropped : 0,
+    shown,
+    brightness: readBrightness(video),
+    audioBytes: soundBytes(video),
+    peak: hearing?.peak(),
+  };
+}
+
+function failed(error: string): Measurement {
+  const nothing = { speed: 0, width: 0, frames: undefined, dropped: 0 };
+  const unseen = { shown: undefined, brightness: null, audioBytes: undefined, peak: undefined };
+  return { error, ...nothing, ...unseen };
+}
+
+function unload(video: HTMLVideoElement): void {
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+}
+
+/** Plays one clip without a sound from the speakers, watches it, and frees the player again. */
+export async function playClip(
+  video: HTMLVideoElement,
+  url: string,
+  ear: Ear,
+  signal: AbortSignal,
+): Promise<Measurement> {
+  const source = await attach(video, url);
+  let hearing = ear.listen();
+  try {
+    const started = await startAllowed(video, hearing, (current) =>
+      start(video, source, current, signal),
+    );
+    hearing = started.hearing;
+    if (started.problem) return failed(started.problem);
+    const run = await observe(video, hearing, signal);
+    return { ...run, error: source.failure() };
+  } finally {
+    hearing?.release();
+    source.release();
+    unload(video);
+  }
+}

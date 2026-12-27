@@ -91,6 +91,7 @@ export const navStructure: Record<string, NavGroupDef[]> = {
     // "what do I pass in": config is the player, playlist-item is one entry in
     // it, and streams is what decides whether a given url plays at all.
     { group: "Reference", pages: ['reference/config', 'reference/playlist-item', 'reference/streams', 'reference/player-methods', 'reference/events', 'reference/types'] },
+    { group: "Tools", pages: ['device-check'] },
     { group: "Native (KMP)", pages: ['native/quickstart', 'native/migration', 'native/methods', 'native/events'] },
   ],
   // v2 rebuild (see .rebuild/progress.md) — full 7-stage arc: introduction,

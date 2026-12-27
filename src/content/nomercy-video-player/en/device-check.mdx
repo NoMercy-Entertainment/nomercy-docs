@@ -1,0 +1,41 @@
+---
+title: Device check
+description: Test which video, sound and file formats this browser really plays.
+---
+
+import { DeviceCheck } from '@/components/DeviceCheck';
+
+See what this browser says it can play, then let it prove it with short test clips.
+
+<DeviceCheck client:only="react" />
+
+## Why a browser can be wrong
+
+A browser answers from what it knows about its decoders, before it has played anything.
+The answer depends on the graphics chip, the driver, the operating system and the screen.
+Only playing a clip shows the result.
+
+Without graphics acceleration a browser can say no to a format it plays with it.
+Firefox does this for HEVC.
+If HEVC fails here, turn graphics acceleration on and test again.
+
+The test plays each file directly in the browser. HLS streams go through hls.js.
+A format that fails here can still play in a site that brings its own player for it.
+
+## What the words mean
+
+| Word             | Meaning                                                 |
+| ---------------- | ------------------------------------------------------- |
+| Plays            | The clip ran at full speed and its sound was there.     |
+| Stutters         | The clip ran, but fewer than 9 of 10 frames were shown. |
+| No sound         | The clip ran, but its sound track stayed silent.        |
+| Sound not tested | The clip ran, but this browser could not check sound.   |
+| Does not play    | The clip did not start, stood still or had no picture.  |
+| Not tested       | The clip was not part of this run.                      |
+
+A row is marked when the browser's answer and the result differ.
+You hear nothing during the test.
+The sound goes to an analyser in the page instead of your speakers.
+
+For the stream formats the player accepts, see the
+[streams reference](/nomercy-video-player/reference/streams).
