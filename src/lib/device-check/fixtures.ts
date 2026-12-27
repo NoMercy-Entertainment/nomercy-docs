@@ -3,8 +3,24 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE for details.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { readFileSync } from 'node:fs';
 import type { Clip } from './clips.ts';
 import type { Measurement } from './verdict.ts';
+import type { Translate } from './words.ts';
+
+const strings: unknown = JSON.parse(
+  readFileSync(new URL('../../locales/en.json', import.meta.url), 'utf8'),
+);
+
+/** The page's English texts; a missing key fails the test. */
+export const translate: Translate = (key, params = {}) => {
+  const found: unknown = typeof strings === 'object' && strings && Reflect.get(strings, key);
+  if (typeof found !== 'string') throw new Error(`missing text ${key}`);
+  return Object.entries(params).reduce(
+    (text, [name, value]) => text.replaceAll(`{${name}}`, value),
+    found,
+  );
+};
 
 export const streamLine =
   '#EXT-X-STREAM-INF:BANDWIDTH=990372,AVERAGE-BANDWIDTH=927771,RESOLUTION=640x360,' +

@@ -13,13 +13,7 @@ import {
 } from '@/lib/device-check/browser/page';
 import { playClip } from '@/lib/device-check/browser/play';
 import { createEar } from '@/lib/device-check/browser/sound';
-import {
-  overviewClips,
-  readClips,
-  selectClips,
-  type Clip,
-  type RunMode,
-} from '@/lib/device-check/clips';
+import { readClips, selectClips, type Clip, type RunMode } from '@/lib/device-check/clips';
 import { runClips } from '@/lib/device-check/run';
 import { clipsBaseUrl } from '@/lib/device-check/settings';
 import type { Row } from '@/lib/device-check/summary';
@@ -31,7 +25,8 @@ export type Status = 'idle' | 'running' | 'paused' | 'stopped' | 'done';
 export interface Catalog {
   clips: Clip[];
   sizes: Record<string, number>;
-  overview: Row[];
+  /** The browser's answer for every clip, not tested yet. */
+  asked: Row[];
 }
 
 export interface Progress {
@@ -39,6 +34,8 @@ export interface Progress {
   index: number;
   total: number;
   clip: Clip | undefined;
+  /** The clips of this run; empty before the first one. */
+  clips: Clip[];
   rows: Row[];
   announcement: string;
 }
@@ -48,6 +45,7 @@ const idle: Progress = {
   index: 0,
   total: 0,
   clip: undefined,
+  clips: [],
   rows: [],
   announcement: '',
 };
@@ -70,14 +68,14 @@ async function loadCatalog(): Promise<Catalog> {
   const [json, sizes] = await Promise.all([fetchJson('clips.json'), fetchSizes()]);
   const clips = readClips(json);
   if (!clips.length) throw new Error('clips.json has no clips');
-  const overview = await Promise.all(
-    overviewClips(clips).map(async (clip) => ({
+  const asked = await Promise.all(
+    clips.map(async (clip) => ({
       clip,
       claim: await askBrowser(clip),
       verdict: judge(clip, { answer: 'no' }, undefined),
     })),
   );
-  return { clips, sizes, overview };
+  return { clips, sizes, asked };
 }
 
 export function useCatalog() {
@@ -156,7 +154,7 @@ export function useRun(video: RefObject<HTMLVideoElement | null>) {
       const stop = new AbortController();
       stopper.current = stop;
       const announcement = t('deviceCheck.announce.started', { total: String(total) });
-      setProgress({ ...idle, status: 'running', total, announcement });
+      setProgress({ ...idle, status: 'running', total, clips: chosen, announcement });
       await playAll(player, chosen, update, stop.signal);
       const status = stop.signal.aborted ? 'stopped' : 'done';
       update(() => ({

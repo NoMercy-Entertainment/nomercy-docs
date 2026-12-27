@@ -5,7 +5,7 @@
  */
 import type { Clip } from './clips.ts';
 import type { Row } from './summary.ts';
-import { judge, type Claim, type Measurement } from './verdict.ts';
+import { betterOf, judge, type Claim, type Measurement, type Verdict } from './verdict.ts';
 
 export interface RunParts {
   ask: (clip: Clip) => Promise<Claim>;
@@ -31,6 +31,16 @@ async function playWhileVisible(
   return undefined;
 }
 
+type Play = () => Promise<Verdict | undefined>;
+
+/** One stutter can be the machine's doing, so a stuttering clip gets a second run. */
+async function measure(play: Play): Promise<Pick<Row, 'verdict' | 'attempts'> | undefined> {
+  const first = await play();
+  if (first?.outcome !== 'stutters') return first && { verdict: first };
+  const second = await play();
+  return second && { verdict: betterOf(first, second), attempts: [first, second] };
+}
+
 export async function runClips(clips: Clip[], parts: RunParts, stop: AbortSignal): Promise<void> {
   // The first clip plays while the page is still settling, so its result is thrown away.
   const [warmUp] = clips;
@@ -41,9 +51,11 @@ export async function runClips(clips: Clip[], parts: RunParts, stop: AbortSignal
     if (stop.aborted) return;
     parts.started(clip, index);
     const claim = await parts.ask(clip);
-    const measurement = await playWhileVisible(clip, parts, stop);
-    if (!measurement) return;
-    const seen = readsPicture ? measurement : { ...measurement, brightness: null };
-    parts.finished({ clip, claim, verdict: judge(clip, claim, seen) });
+    const result = await measure(async () => {
+      const run = await playWhileVisible(clip, parts, stop);
+      return run && judge(clip, claim, readsPicture ? run : { ...run, brightness: null });
+    });
+    if (!result) return;
+    parts.finished({ clip, claim, ...result });
   }
 }

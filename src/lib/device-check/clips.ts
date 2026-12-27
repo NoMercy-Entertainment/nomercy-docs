@@ -72,15 +72,14 @@ function coreFormats(clips: Clip[]): Set<string> {
   return new Set(clips.filter((clip) => clip.size === '2160p').map(formatOf));
 }
 
+/** The sound formats that films and series carry most. */
+const quickSound = ['aac-lc', 'mp3', 'opus', 'flac', 'ac3', 'eac3', 'dts'];
+
 export function selectClips(clips: Clip[], mode: RunMode): Clip[] {
   if (mode === 'full') return clips;
   const core = coreFormats(clips);
-  return clips.filter(
-    (clip) => core.has(formatOf(clip)) && quickSizes.includes(`${clip.size}${clip.fps}`),
-  );
-}
-
-/** One clip per core format, for the answers shown before anything plays. */
-export function overviewClips(clips: Clip[]): Clip[] {
-  return selectClips(clips, 'quick').filter((clip) => clip.size === '1080p');
+  return clips.filter((clip) => {
+    if (clip.group === 'audio') return clip.layout === 'stereo' && quickSound.includes(clip.codec);
+    return core.has(formatOf(clip)) && quickSizes.includes(`${clip.size}${clip.fps}`);
+  });
 }

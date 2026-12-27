@@ -4,8 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import type { DeviceFacts } from '@/lib/device-check/browser/page';
-import type { Row } from '@/lib/device-check/summary';
-import { claimWord, clipLabel } from '@/lib/device-check/words';
 import { t } from '@/lib/i18n';
 
 export function factList(facts: DeviceFacts): [label: string, value: string][] {
@@ -24,7 +22,7 @@ export function factList(facts: DeviceFacts): [label: string, value: string][] {
   ];
 }
 
-export function Facts({ facts, overview }: { facts: DeviceFacts | undefined; overview: Row[] }) {
+export function Facts({ facts }: { facts: DeviceFacts | undefined }) {
   return (
     <section aria-labelledby="device-facts">
       <h3 id="device-facts">{t('deviceCheck.facts.title')}</h3>
@@ -38,28 +36,6 @@ export function Facts({ facts, overview }: { facts: DeviceFacts | undefined; ove
           ))}
         </dl>
       )}
-      {overview.length > 0 && <Formats overview={overview} />}
     </section>
-  );
-}
-
-function Formats({ overview }: { overview: Row[] }) {
-  return (
-    <>
-      <p className="not-prose mt-4 mb-1 text-sm text-zinc-500 dark:text-zinc-400">
-        {t('deviceCheck.facts.formats')}
-      </p>
-      <ul className="not-prose grid gap-x-6 text-sm text-zinc-700 sm:grid-cols-2 dark:text-zinc-300">
-        {overview.map(({ clip, claim }) => (
-          <li
-            key={clip.name}
-            className="flex justify-between gap-3 border-b border-zinc-900/5 py-1 dark:border-white/5"
-          >
-            <span>{clipLabel(clip, t)}</span>
-            <span className="font-medium whitespace-nowrap">{claimWord(claim, t)}</span>
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }

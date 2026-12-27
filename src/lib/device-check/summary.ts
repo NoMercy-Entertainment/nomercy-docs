@@ -10,6 +10,20 @@ export interface Row {
   clip: Clip;
   claim: Claim;
   verdict: Verdict;
+  /** Both runs of a clip that stuttered and was played again. */
+  attempts?: Verdict[];
+}
+
+export interface HdrProblem {
+  outcome: 'stutters' | 'fails';
+  /** Empty when every HDR10 clip of the codec has this problem. */
+  sizes: string[];
+}
+
+export interface HdrCodec {
+  codec: string;
+  cells: number;
+  problems: HdrProblem[];
 }
 
 /** The words the page and the text copy use for one codec reach. */
@@ -27,7 +41,7 @@ export interface Tally {
 export interface Summary {
   codecs: CodecReach[];
   missing: string[];
-  hdr10: 'plays' | 'stutters' | 'fails' | 'not-tested';
+  hdr10: HdrCodec[];
   sound: Tally;
   containers: Tally;
   differences: number;
@@ -75,13 +89,32 @@ function reachOfCodecs(rows: Row[]): { codecs: CodecReach[]; missing: string[] }
   return { codecs: [...reaches.values()], missing };
 }
 
-function hdrOutcome(rows: Row[]): Summary['hdr10'] {
-  const outcomes = new Set<Outcome>(
-    rows.filter((row) => row.clip.hdr === 'hdr10').map((row) => row.verdict.outcome),
+/** `4K`, or `1080p at 60 fps` where the same size was tested at more than one rate. */
+function sizeWords(clip: Clip, all: Row[]): string {
+  const rates = new Set(
+    all.filter((row) => row.clip.size === clip.size).map((row) => row.clip.fps),
   );
-  if (goodPicture.some((outcome) => outcomes.has(outcome))) return 'plays';
-  if (outcomes.has('stutters')) return 'stutters';
-  return outcomes.has('fails') ? 'fails' : 'not-tested';
+  const size = sizeNames[clip.size] ?? clip.size;
+  return rates.size > 1 ? `${size} at ${clip.fps} fps` : size;
+}
+
+function hdrProblems(mine: Row[]): HdrProblem[] {
+  return (['stutters', 'fails'] as const).flatMap((outcome) => {
+    const bad = mine.filter((row) => row.verdict.outcome === outcome);
+    if (!bad.length) return [];
+    const everywhere = bad.length === mine.length;
+    return [{ outcome, sizes: everywhere ? [] : bad.map((row) => sizeWords(row.clip, mine)) }];
+  });
+}
+
+function hdrByCodec(rows: Row[]): HdrCodec[] {
+  const hdr = rows.filter(
+    (row) => row.clip.hdr === 'hdr10' && row.verdict.outcome !== 'not-tested',
+  );
+  return [...new Set(hdr.map((row) => row.clip.codec))].map((codec) => {
+    const mine = hdr.filter((row) => row.clip.codec === codec);
+    return { codec: codecNames[codec] ?? codec, cells: mine.length, problems: hdrProblems(mine) };
+  });
 }
 
 function tally(rows: Row[], groups: Clip['group'][]): Tally {
@@ -96,7 +129,7 @@ function tally(rows: Row[], groups: Clip['group'][]): Tally {
 export function summarize(rows: Row[]): Summary {
   return {
     ...reachOfCodecs(rows.filter((row) => row.verdict.outcome !== 'not-tested')),
-    hdr10: hdrOutcome(rows),
+    hdr10: hdrByCodec(rows),
     sound: tally(rows, ['audio', 'container-audio']),
     containers: tally(rows, ['container']),
     differences: rows.filter((row) => row.verdict.difference).length,

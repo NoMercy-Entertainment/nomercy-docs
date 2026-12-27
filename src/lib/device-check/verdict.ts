@@ -89,6 +89,15 @@ function differenceOf(claim: Claim, outcome: Outcome): Difference | undefined {
   return outcome === 'fails' ? 'yes-failed' : undefined;
 }
 
+const ranking: Outcome[] = ['stutters', 'sound-untested', 'plays'];
+
+/** The better of two runs; between two alike, the one that showed more frames. */
+export function betterOf(first: Verdict, second: Verdict): Verdict {
+  const step = ranking.indexOf(second.outcome) - ranking.indexOf(first.outcome);
+  if (step !== 0) return step > 0 ? second : first;
+  return second.shownFrames > first.shownFrames ? second : first;
+}
+
 export function judge(clip: Clip, claim: Claim, run: Measurement | undefined): Verdict {
   if (!run) {
     return { outcome: 'not-tested', difference: undefined, shownFrames: 0, expectedFrames: 0 };

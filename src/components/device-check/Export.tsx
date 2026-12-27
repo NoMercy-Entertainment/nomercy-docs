@@ -18,7 +18,12 @@ interface ExportProps {
 }
 
 function download(facts: DeviceFacts | undefined, rows: Row[]): void {
-  const results = rows.map(({ clip, claim, verdict }) => ({ clip: clip.name, claim, ...verdict }));
+  const results = rows.map(({ clip, claim, verdict, attempts }) => ({
+    clip: clip.name,
+    claim,
+    ...verdict,
+    attempts,
+  }));
   const data = { userAgent: navigator.userAgent, device: facts, results };
   const file = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const link = document.createElement('a');

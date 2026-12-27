@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clip, measured } from './fixtures.ts';
 import { runClips, type RunParts } from './run.ts';
+import type { Row } from './summary.ts';
 
 const clips = [clip({ name: 'first' }), clip({ name: 'second' })];
 
@@ -77,6 +78,41 @@ test('plays a clip again when the page was hidden while it ran', async () => {
   await runClips(clips, run, new AbortController().signal);
   assert.deepEqual(played, ['first', 'first', 'first', 'second']);
   assert.deepEqual(run.done, ['first', 'second']);
+});
+
+async function shownRuns(shown: number[]): Promise<Row[]> {
+  const rows: Row[] = [];
+  const run = parts({
+    play: () => Promise.resolve(measured({ shown: shown.shift() ?? 90 })),
+    finished: (row) => rows.push(row),
+  });
+  await runClips([clip()], run, new AbortController().signal);
+  return rows;
+}
+
+test('plays a stuttering clip once more and keeps the better result', async () => {
+  // The first number is the warm-up.
+  const [row] = await shownRuns([90, 23, 90]);
+  assert.equal(row?.verdict.outcome, 'plays');
+  assert.deepEqual(
+    row?.attempts?.map((attempt) => [attempt.outcome, attempt.shownFrames]),
+    [
+      ['stutters', 23],
+      ['plays', 90],
+    ],
+  );
+});
+
+test('a clip that stutters twice keeps the run with the most frames', async () => {
+  const [row] = await shownRuns([90, 45, 23]);
+  assert.equal(row?.verdict.outcome, 'stutters');
+  assert.equal(row?.verdict.shownFrames, 45);
+  assert.equal(row?.attempts?.length, 2);
+});
+
+test('a clip that plays is not played again', async () => {
+  const [row] = await shownRuns([90, 90]);
+  assert.equal(row?.attempts, undefined);
 });
 
 test('keeps no result for the clip that Stop cut off', async () => {

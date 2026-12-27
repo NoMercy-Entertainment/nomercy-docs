@@ -29,10 +29,35 @@ test('names the codecs that play up to the highest size and rate that played', (
   assert.deepEqual(summarize(rows).missing, ['VP9']);
 });
 
-test('says whether HDR10 played', () => {
-  assert.equal(summarize([row({ hdr: 'hdr10' }, 'plays')]).hdr10, 'plays');
-  assert.equal(summarize([row({ hdr: 'hdr10' }, 'fails')]).hdr10, 'fails');
-  assert.equal(summarize([row({}, 'plays')]).hdr10, 'not-tested');
+test('counts the HDR10 problems per codec', () => {
+  const hevc = { codec: 'hevc', hdr: 'hdr10' };
+  assert.deepEqual(summarize([row(hevc, 'fails')]).hdr10, [
+    // Empty sizes: every HDR10 clip of the codec has the problem.
+    { codec: 'HEVC', cells: 1, problems: [{ outcome: 'fails', sizes: [] }] },
+  ]);
+  assert.deepEqual(summarize([row({}, 'plays')]).hdr10, []);
+});
+
+test('a quick run also tests the common sound formats in stereo', () => {
+  const sound = (codec: string, layout: string) => ({
+    name: `audio-${codec}-${layout}`,
+    group: 'audio',
+    file: 'a',
+    codec,
+    layout,
+  });
+  const names = ['aac-lc', 'mp3', 'opus', 'flac', 'ac3', 'eac3', 'dts'];
+  const clips = readClips({
+    clips: [
+      ...names.map((codec) => sound(codec, 'stereo')),
+      sound('ac3', '5.1'),
+      sound('wma', 'stereo'),
+    ],
+  });
+  assert.deepEqual(
+    selectClips(clips, 'quick').map((entry) => entry.codec),
+    names,
+  );
 });
 
 test('keeps only the two smallest rungs of the core formats in a quick run', () => {

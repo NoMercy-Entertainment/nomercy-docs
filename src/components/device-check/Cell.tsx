@@ -1,0 +1,52 @@
+/*
+ * Copyright (c) NoMercy Entertainment
+ * Licensed under the Apache License, Version 2.0. See LICENSE for details.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import type { Row } from '@/lib/device-check/summary';
+import type { Claim } from '@/lib/device-check/verdict';
+import { claimWord, clipLabel, differenceSentence } from '@/lib/device-check/words';
+import { t } from '@/lib/i18n';
+
+import { OutcomeIcon, wrongBackground, WrongIcon } from './Marks';
+
+function shortClaim(claim: Claim): string {
+  if (claim.answer === 'yes' && claim.smooth === false) return t('deviceCheck.matrix.short.slow');
+  return t(`deviceCheck.matrix.short.${claim.answer}`);
+}
+
+/** Before the test: the browser's own answer, in a quiet style. */
+function Says({ row }: { row: Row }) {
+  const claim = claimWord(row.claim, t);
+  const title = t('deviceCheck.matrix.cellSays', { format: clipLabel(row.clip, t), claim });
+  return (
+    <span title={title} className="block text-[0.6875rem]/4 text-zinc-500 dark:text-zinc-400">
+      <span aria-hidden="true">
+        {t('deviceCheck.matrix.says')}
+        <br />
+        {shortClaim(row.claim)}
+      </span>
+      <span className="sr-only">{title}</span>
+    </span>
+  );
+}
+
+export function Cell({ row }: { row: Row }) {
+  const { outcome, difference } = row.verdict;
+  if (outcome === 'not-tested') return <Says row={row} />;
+  const format = clipLabel(row.clip, t);
+  const word = t(`deviceCheck.outcome.${outcome}`);
+  const result = t('deviceCheck.matrix.cell', { format, outcome: word });
+  const note = differenceSentence(row, t);
+  const title = note ? `${result}. ${note}` : result;
+  return (
+    <span
+      title={title}
+      className={`inline-flex items-center gap-px p-0.5 ${difference ? wrongBackground : ''}`}
+    >
+      <OutcomeIcon outcome={outcome} />
+      {difference && <WrongIcon />}
+      <span className="sr-only">{title}</span>
+    </span>
+  );
+}

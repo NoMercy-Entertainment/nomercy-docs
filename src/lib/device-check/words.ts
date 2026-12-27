@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { formatOf, type Clip } from './clips.ts';
-import type { Row, Summary } from './summary.ts';
-import type { Claim } from './verdict.ts';
+import type { HdrCodec, HdrProblem, Row, Summary } from './summary.ts';
+import type { Claim, Verdict } from './verdict.ts';
 
 export type Translate = (key: string, params?: Record<string, string>) => string;
 
@@ -61,16 +61,29 @@ const profileNames: Record<string, string> = {
   interlaced: 'interlaced',
 };
 
-const layoutNames: Record<string, string> = { stereo: 'stereo', '51': '5.1', '71': '7.1' };
+/** The names the table gives the formats that have no profile word of their own. */
+const plainFormats: Record<string, string> = {
+  'h264-high': 'H.264',
+  'hevc-main': 'HEVC 8-bit',
+  'hevc-main10': 'HEVC 10-bit',
+};
 
-function codecName(codec: string): string {
+export function codecName(codec: string): string {
   return codecNames[codec] ?? codec.toUpperCase();
 }
 
-function videoLabel(clip: Clip, t: Translate): string {
+function profiledName(clip: Clip): string {
   const words = formatOf(clip).split('-').slice(1);
   const profile = words.map((word) => profileNames[word] ?? word);
-  const name = [codecName(clip.codec), ...profile].join(' ');
+  return [codecName(clip.codec), ...profile].join(' ');
+}
+
+export function formatName(clip: Clip): string {
+  return plainFormats[formatOf(clip)] ?? profiledName(clip);
+}
+
+function videoLabel(clip: Clip, t: Translate): string {
+  const name = profiledName(clip);
   return t('deviceCheck.label.video', { name, size: clip.size, fps: String(clip.fps) });
 }
 
@@ -81,8 +94,7 @@ export function clipLabel(clip: Clip, t: Translate): string {
   if (clip.group === 'video-old') return t('deviceCheck.label.old', { codec });
   if (clip.group === 'container') return t('deviceCheck.label.container', { type });
   if (clip.group === 'container-audio') return t('deviceCheck.label.music', { type });
-  const layout = layoutNames[clip.layout] ?? clip.layout;
-  return t('deviceCheck.label.sound', { codec, layout });
+  return t('deviceCheck.label.sound', { codec, layout: clip.layout });
 }
 
 export function claimWord(claim: Claim, t: Translate): string {
@@ -99,7 +111,7 @@ export function differenceSentence(row: Row, t: Translate): string {
   return t(`deviceCheck.difference.${difference}`, counts);
 }
 
-function joinNames(names: string[], t: Translate): string {
+export function joinNames(names: string[], t: Translate): string {
   const last = names.at(-1) ?? '';
   const rest = names.slice(0, -1).join(', ');
   return rest ? t('deviceCheck.join', { rest, last }) : last;
@@ -117,9 +129,45 @@ function codecSentences(summary: Summary, t: Translate): string[] {
   return [...reaches, ...missing];
 }
 
+function problemWords(problem: HdrProblem, t: Translate): string {
+  const words = t(`deviceCheck.summary.hdr.word.${problem.outcome}`);
+  if (!problem.sizes.length) return words;
+  const sizes = joinNames(problem.sizes, t);
+  return t('deviceCheck.summary.hdr.where', { problem: words, sizes });
+}
+
+function codecProblems(entry: HdrCodec, t: Translate): string {
+  const problems = joinNames(
+    entry.problems.map((problem) => problemWords(problem, t)),
+    t,
+  );
+  return t('deviceCheck.summary.hdr.codec', { codec: entry.codec, problems });
+}
+
+/** One outcome for every HDR10 clip of every codec, so no codec needs naming. */
+function sameEverywhere(codecs: HdrCodec[]): HdrProblem['outcome'] | undefined {
+  const outcome = codecs[0]?.problems[0]?.outcome;
+  const same = codecs.every(
+    ({ problems }) =>
+      problems.length === 1 && problems[0]?.outcome === outcome && !problems[0]?.sizes.length,
+  );
+  return same ? outcome : undefined;
+}
+
+function hdrSentence(codecs: HdrCodec[], t: Translate): string {
+  const broken = codecs.filter((entry) => entry.problems.length);
+  if (!broken.length) return t('deviceCheck.summary.hdr.plays');
+  const everywhere = sameEverywhere(codecs);
+  if (everywhere) return t(`deviceCheck.summary.hdr.${everywhere}`);
+  const problems = broken.map((entry) => codecProblems(entry, t)).join('; ');
+  const good = codecs.filter((entry) => !entry.problems.length).map((entry) => entry.codec);
+  if (!good.length) return t('deviceCheck.summary.hdr.none', { problems });
+  return t('deviceCheck.summary.hdr.some', { codecs: joinNames(good, t), problems });
+}
+
 export function summarySentences(summary: Summary, t: Translate): string[] {
   const sentences = codecSentences(summary, t);
-  if (summary.hdr10 !== 'not-tested') sentences.push(t(`deviceCheck.summary.hdr.${summary.hdr10}`));
+  if (summary.hdr10.length) sentences.push(hdrSentence(summary.hdr10, t));
   if (summary.soundUntested) sentences.push(t('deviceCheck.summary.soundUntested'));
   for (const kind of ['sound', 'containers'] as const) {
     const { plays, total } = summary[kind];
@@ -139,7 +187,19 @@ function reportLine(row: Row, t: Translate): string {
     claim: claimWord(row.claim, t),
   });
   const note = differenceSentence(row, t);
-  return note ? `${line} ${note}` : line;
+  return [line, note, attemptWords(row.attempts, t)].filter(Boolean).join(' ');
+}
+
+function attemptWords(attempts: Verdict[] | undefined, t: Translate): string {
+  if (!attempts) return '';
+  const runs = attempts.map((run) =>
+    t('deviceCheck.report.attempt', {
+      outcome: t(`deviceCheck.outcome.${run.outcome}`),
+      shown: String(run.shownFrames),
+      expected: String(run.expectedFrames),
+    }),
+  );
+  return t('deviceCheck.report.twice', { runs: joinNames(runs, t) });
 }
 
 export function plainReport(report: Report, t: Translate): string {
