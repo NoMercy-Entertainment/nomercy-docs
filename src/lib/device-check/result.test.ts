@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clip, measured } from './fixtures.ts';
-import { coverage, goToResult, hasResult, mainAction, type Heading } from './result.ts';
+import { coverage, goToResult, hasResult, mainAction, shownRows, type Heading } from './result.ts';
 import type { Row } from './summary.ts';
 
 test('has no result before a run has ended', () => {
@@ -43,6 +43,20 @@ test('counts what a run with gaps really tested', () => {
     lost: ['HTTP 429'],
     partial: true,
   });
+});
+
+const kept: Row = {
+  clip: clip(),
+  claim: { answer: 'yes' },
+  verdict: { outcome: 'plays', difference: undefined, shownFrames: 90, expectedFrames: 90 },
+};
+
+test('shows the rows of a restored result also when the clip list did not load', () => {
+  assert.deepEqual(shownRows(undefined, 'quick', { clips: [kept.clip], rows: [kept] }), [kept]);
+});
+
+test('shows nothing before the clip list and a run', () => {
+  assert.deepEqual(shownRows(undefined, 'quick', { clips: [], rows: [] }), []);
 });
 
 function heading(): Heading & { calls: unknown[] } {

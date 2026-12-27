@@ -24,6 +24,22 @@ function gaps(run: Progress, tested: Row[], { measured, lost }: Coverage): strin
   return [...early, t('deviceCheck.results.lost', { count: String(lost.length), reasons })];
 }
 
+const when = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** Where a result that was not just measured comes from, or that this one will not stay. */
+function Kept({ run }: { run: Progress }) {
+  if (run.restored) {
+    const date = when.format(new Date(run.endedAt));
+    return <p className={quiet}>{t('deviceCheck.results.restored', { date })}</p>;
+  }
+  if (!run.unkept) return null;
+  return (
+    <p role="alert" className="text-base font-medium text-amber-700 sm:text-sm dark:text-amber-300">
+      {t('deviceCheck.results.notKept')}
+    </p>
+  );
+}
+
 function Lines({ lines, className }: { lines: string[]; className: string }) {
   return lines.map((line) => (
     <p key={line} className={className}>
@@ -48,6 +64,7 @@ export function Answer({ run, tested, facts }: AnswerProps) {
   return (
     <div className="not-prose space-y-4">
       <div className="max-w-2xl space-y-3 rounded-2xl border border-emerald-500/20 bg-emerald-50/50 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/5">
+        <Kept run={run} />
         <Lines
           lines={gaps(run, tested, covered)}
           className="text-base font-medium text-amber-700 sm:text-sm dark:text-amber-300"

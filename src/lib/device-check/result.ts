@@ -3,8 +3,21 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE for details.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { selectClips, type Clip, type RunMode } from './clips.ts';
 import { canSave } from './save.ts';
 import type { Row } from './summary.ts';
+
+/** A restored run has its own clips, so it shows without the clip list. */
+export function shownRows(
+  catalog: { clips: Clip[]; asked: Row[] } | undefined,
+  mode: RunMode,
+  run: { clips: Clip[]; rows: Row[] },
+): Row[] {
+  const chosen = run.clips.length || !catalog ? run.clips : selectClips(catalog.clips, mode);
+  const known = [...(catalog?.asked ?? []), ...run.rows];
+  const byName = new Map(known.map((row) => [row.clip.name, row]));
+  return chosen.flatMap((clip) => byName.get(clip.name) ?? []);
+}
 
 export type MainAction = 'start' | 'save' | 'again';
 

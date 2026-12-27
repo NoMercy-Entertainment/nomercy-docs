@@ -9,7 +9,6 @@ import { MoooomIcon, type MoooomName } from '@/components/moooom/MoooomIcon';
 import { Button } from '@/components/protocol/Button';
 import { deliver } from '@/lib/device-check/deliver';
 import { buildSave, fileName } from '@/lib/device-check/save';
-import { buildCommit } from '@/lib/device-check/settings';
 import type { Row } from '@/lib/device-check/summary';
 import { plainReport, type Report } from '@/lib/device-check/words';
 import { t } from '@/lib/i18n';
@@ -34,10 +33,10 @@ interface SaveData {
 }
 
 function dataOf({ run, rows, model }: SaveData): string {
-  const { mode, status, startedAt, endedAt, total, visibility, device } = run;
+  const { commit, mode, status, startedAt, endedAt, total, visibility, device } = run;
   const stopped = status === 'stopped';
   const timing = { startedAt, endedAt, planned: total, visibility };
-  const data = { commit: buildCommit, mode, stopped, ...timing, device, model, rows };
+  const data = { commit, mode, stopped, ...timing, device, model, rows };
   return JSON.stringify(buildSave(data), null, 2);
 }
 

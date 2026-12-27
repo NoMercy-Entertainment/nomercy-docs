@@ -8,9 +8,9 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/protocol/Button';
-import { selectClips, type RunMode } from '@/lib/device-check/clips';
+import type { RunMode } from '@/lib/device-check/clips';
 import { createLoader } from '@/lib/device-check/loader';
-import { coverage, goToResult, hasResult, mainAction } from '@/lib/device-check/result';
+import { coverage, goToResult, hasResult, mainAction, shownRows } from '@/lib/device-check/result';
 import { canSave } from '@/lib/device-check/save';
 import type { Row } from '@/lib/device-check/summary';
 import { t } from '@/lib/i18n';
@@ -46,7 +46,8 @@ function useGoToResult(ended: boolean) {
 
 function Result({ rows, tested, run, facts }: ResultProps) {
   const { status } = run;
-  const heading = useGoToResult(canSave(status));
+  // A restored result was not just earned, so it does not take the reader away from the top.
+  const heading = useGoToResult(canSave(status) && !run.restored);
   if (!rows.length) return null;
   const title = status === 'idle' ? 'deviceCheck.matrix.before' : 'deviceCheck.results.title';
   return (
@@ -93,19 +94,12 @@ function LoadState({ error, retry, spinner }: LoadStateProps) {
   );
 }
 
-/** The clips of the last run, else of the chosen mode, each with what is known of it. */
-function shownRows(catalog: Loaded['catalog'], mode: RunMode, run: Progress): Row[] {
-  if (!catalog) return [];
-  const clips = run.clips.length ? run.clips : selectClips(catalog.clips, mode);
-  const known = new Map([...catalog.asked, ...run.rows].map((row) => [row.clip.name, row]));
-  return clips.flatMap((clip) => known.get(clip.name) ?? []);
-}
-
 export function DeviceCheck() {
   const video = useRef<HTMLVideoElement>(null);
   const { facts, catalog, error, retry } = useCatalog();
   const { progress, start, stop } = useRun(video);
-  const [mode, setMode] = useState<RunMode>('quick');
+  // A restored result brings its size along, so testing again repeats the same run.
+  const [mode, setMode] = useState<RunMode>(progress.mode);
   const busy = progress.status === 'running' || progress.status === 'paused';
   const spinner = useLoader(!catalog && !error);
   const action = mainAction(progress.status, coverage(progress.status, progress.rows).lost.length);

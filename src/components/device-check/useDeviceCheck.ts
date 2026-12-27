@@ -16,9 +16,10 @@ import {
 import { playClip, waysFor } from '@/lib/device-check/browser/play';
 import { createEar } from '@/lib/device-check/browser/sound';
 import { readClips, selectClips, type Clip, type RunMode } from '@/lib/device-check/clips';
+import { keepResult, readKept } from '@/lib/device-check/keep';
 import { runClips } from '@/lib/device-check/run';
 import type { DeviceDetails, Visibility } from '@/lib/device-check/save';
-import { clipsBaseUrl } from '@/lib/device-check/settings';
+import { buildCommit, clipsBaseUrl } from '@/lib/device-check/settings';
 import type { Row } from '@/lib/device-check/summary';
 import { judge } from '@/lib/device-check/verdict';
 import { t } from '@/lib/i18n';
@@ -47,6 +48,12 @@ export interface Progress {
   visibility: Visibility[];
   /** Read when the run ends, so saving needs no wait after the tap. */
   device: DeviceDetails | undefined;
+  /** The build of the page that measured. */
+  commit: string;
+  /** Read back from this browser, not measured since the page opened. */
+  restored: boolean;
+  /** The browser refused to keep this result. */
+  unkept: boolean;
 }
 
 const idle: Progress = {
@@ -62,8 +69,16 @@ const idle: Progress = {
   endedAt: '',
   visibility: [],
   device: undefined,
+  commit: buildCommit,
+  restored: false,
+  unkept: false,
 };
 const announceEvery = 0.25;
+
+function firstProgress(): Progress {
+  const kept = readKept();
+  return kept ? { ...idle, ...kept, index: kept.rows.length, restored: true } : idle;
+}
 
 async function fetchJson(file: string): Promise<unknown> {
   const response = await fetch(new URL(file, clipsBaseUrl));
@@ -175,10 +190,13 @@ async function finish(update: Update, stopped: boolean): Promise<void> {
 }
 
 export function useRun(video: RefObject<HTMLVideoElement | null>) {
-  const [progress, setProgress] = useState<Progress>(idle);
+  const [progress, setProgress] = useState(firstProgress);
+  // The same value outside React, so the ended run can be kept the moment it is complete.
+  const latest = useRef(progress);
   const stopper = useRef<AbortController>(null);
   const update = useCallback<Update>((change) => {
-    setProgress((now) => ({ ...now, ...change(now) }));
+    latest.current = { ...latest.current, ...change(latest.current) };
+    setProgress(latest.current);
   }, []);
 
   const start = useCallback(
@@ -192,9 +210,11 @@ export function useRun(video: RefObject<HTMLVideoElement | null>) {
       const announcement = t('deviceCheck.announce.started', { total: String(total) });
       const startedAt = new Date().toISOString();
       const run = { total, clips: chosen, announcement, mode, startedAt };
-      setProgress({ ...idle, ...run, status: 'running' });
+      update(() => ({ ...idle, ...run, status: 'running' }));
       await playAll(player, chosen, update, stop.signal);
       await finish(update, stop.signal.aborted);
+      const unkept = !keepResult(latest.current);
+      update(() => ({ unkept }));
     },
     [update, video],
   );
