@@ -5,20 +5,22 @@
  */
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/protocol/Button';
 import { selectClips, type RunMode } from '@/lib/device-check/clips';
+import { createLoader } from '@/lib/device-check/loader';
+import { coverage, goToResult, hasResult, mainAction } from '@/lib/device-check/result';
 import { canSave } from '@/lib/device-check/save';
-import { summarize, type Row } from '@/lib/device-check/summary';
-import { summarySentences } from '@/lib/device-check/words';
+import type { Row } from '@/lib/device-check/summary';
 import { t } from '@/lib/i18n';
 
+import { Answer } from './device-check/Answer';
 import { buttonSize, Controls } from './device-check/Controls';
-import { Export } from './device-check/Export';
 import { factList, Facts } from './device-check/Facts';
 import { Matrix } from './device-check/Matrix';
 import { Running } from './device-check/Running';
+import { quiet } from './device-check/text';
 import { useCatalog, useRun, type Progress } from './device-check/useDeviceCheck';
 import { Wrong } from './device-check/Wrong';
 
@@ -32,60 +34,57 @@ interface ResultProps {
   facts: Loaded['facts'];
 }
 
+/** Takes the reader, and the focus, to the result when a run ends. */
+function useGoToResult(ended: boolean) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!ended || !heading.current) return;
+    goToResult(heading.current, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }, [ended]);
+  return heading;
+}
+
 function Result({ rows, tested, run, facts }: ResultProps) {
   const { status } = run;
+  const heading = useGoToResult(canSave(status));
   if (!rows.length) return null;
-  const finished = canSave(status) && tested.length > 0;
-  const sentences = finished ? summarySentences(summarize(tested), t) : [];
-  const report = { sentences, rows: tested, facts: facts ? factList(facts) : [] };
   const title = status === 'idle' ? 'deviceCheck.matrix.before' : 'deviceCheck.results.title';
   return (
     <section aria-labelledby="device-result">
-      <h3 id="device-result">{t(title)}</h3>
-      <Answer sentences={sentences} run={run} tested={tested} />
-      <div className="not-prose mt-4">
-        <Export report={report} run={run} rows={tested} />
-        <div className="mt-6">
-          <Matrix rows={rows} />
-          <Wrong rows={tested} />
-        </div>
+      <h3 id="device-result" ref={heading} tabIndex={-1} className="scroll-mt-24">
+        {t(title)}
+      </h3>
+      {hasResult(status, tested.length) && (
+        <Answer run={run} tested={tested} facts={facts ? factList(facts) : []} />
+      )}
+      <div className="not-prose mt-6">
+        <Matrix rows={rows} />
+        <Wrong rows={tested} />
       </div>
     </section>
   );
 }
 
-/** What a run that did not cover everything has to say first. */
-function gaps(run: Progress, tested: Row[]): string[] {
-  const lost = tested.filter((row) => row.runs?.at(-1)?.lost).length;
-  const counts = { tested: String(tested.length), total: String(run.total) };
-  const early = run.status === 'stopped' ? [t('deviceCheck.results.stopped', counts)] : [];
-  const missed = lost ? [t('deviceCheck.results.lost', { count: String(lost) })] : [];
-  return canSave(run.status) ? [...early, ...missed] : [];
+function useLoader(loading: boolean): boolean {
+  const [visible, setVisible] = useState(false);
+  const [loader] = useState(() => createLoader(setVisible));
+  useEffect(() => {
+    loader.load(loading);
+    return loader.stop;
+  }, [loader, loading]);
+  return visible;
 }
 
-function Answer({ sentences, run, tested }: { sentences: string[]; run: Progress; tested: Row[] }) {
-  const [headline, ...more] = sentences;
-  return (
-    <>
-      {gaps(run, tested).map((gap) => (
-        <p key={gap} className="my-1! font-medium text-amber-700 dark:text-amber-300">
-          {gap}
-        </p>
-      ))}
-      {headline && <p className="my-2! text-xl/7 font-semibold text-balance">{headline}</p>}
-      {more.map((sentence) => (
-        <p key={sentence} className="my-1! text-sm text-zinc-600 dark:text-zinc-400">
-          {sentence}
-        </p>
-      ))}
-    </>
-  );
+interface LoadStateProps {
+  error: string;
+  retry: () => void;
+  spinner: boolean;
 }
 
-function LoadState({ error, retry }: { error: string; retry: () => void }) {
-  if (!error) return <p role="status">{t('deviceCheck.loading')}</p>;
+function LoadState({ error, retry, spinner }: LoadStateProps) {
+  if (!error) return <p role="status">{spinner ? t('deviceCheck.loading') : ''}</p>;
   return (
-    <div role="alert">
+    <div role="alert" className="mb-8">
       <p>{t('deviceCheck.loadError')}</p>
       <Button type="button" variant="outline" className={`not-prose ${buttonSize}`} onClick={retry}>
         {t('deviceCheck.retry')}
@@ -108,26 +107,26 @@ export function DeviceCheck() {
   const { progress, start, stop } = useRun(video);
   const [mode, setMode] = useState<RunMode>('quick');
   const busy = progress.status === 'running' || progress.status === 'paused';
+  const spinner = useLoader(!catalog && !error);
+  const action = mainAction(progress.status, coverage(progress.status, progress.rows).lost.length);
   return (
     <div>
-      <Facts facts={facts} />
-      {catalog ? (
+      {catalog && !spinner ? (
         <Controls
           catalog={catalog}
           mode={mode}
           busy={busy}
-          again={canSave(progress.status)}
+          action={action}
           onMode={setMode}
           onStart={() => void start(catalog.clips, mode)}
           onStop={stop}
         />
       ) : (
-        <LoadState error={error} retry={retry} />
+        <LoadState error={error} retry={retry} spinner={spinner} />
       )}
-      <p className="not-prose text-sm text-zinc-500 dark:text-zinc-400">
-        {t('deviceCheck.private')}
-      </p>
       <Running progress={progress} video={video} />
+      <p className={`not-prose my-4 ${quiet}`}>{t('deviceCheck.private')}</p>
+      <Facts facts={facts} />
       <Result
         rows={shownRows(catalog, mode, progress)}
         tested={progress.rows}

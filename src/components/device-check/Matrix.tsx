@@ -13,6 +13,7 @@ import { t } from '@/lib/i18n';
 
 import { Cell } from './Cell';
 import { OutcomeIcon, WrongIcon } from './Marks';
+import { quiet } from './text';
 
 // An untested clip shows the browser's word, not a mark.
 const outcomes: Outcome[] = ['plays', 'stutters', 'no-sound', 'sound-untested', 'fails'];
@@ -36,7 +37,7 @@ function Legend({ rows }: { rows: Row[] }) {
     <>
       <ul
         aria-label={t('deviceCheck.matrix.legend')}
-        className="space-y-1 text-sm text-zinc-700 dark:text-zinc-300"
+        className="space-y-1 text-base text-zinc-700 sm:text-sm dark:text-zinc-300"
       >
         {present.map((outcome) => (
           <LegendLine
@@ -47,11 +48,7 @@ function Legend({ rows }: { rows: Row[] }) {
         ))}
         {wrong && <LegendLine mark={<WrongIcon />} text={t('deviceCheck.meaning.wrong')} />}
       </ul>
-      {words && (
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          {t('deviceCheck.meaning.words')}
-        </p>
-      )}
+      {words && <p className={`mt-1 ${quiet}`}>{t('deviceCheck.meaning.words')}</p>}
     </>
   );
 }
@@ -76,7 +73,7 @@ function GridRow({ name, line, columns }: { name: string; line: Line; columns: s
         {name}
       </th>
       {line.cells.map((row, index) => (
-        <td key={columns[index]} className="w-12 min-w-12 py-0.5 align-middle sm:w-16 sm:min-w-16">
+        <td key={columns[index]} className="w-14 min-w-14 py-0.5 align-middle sm:w-16 sm:min-w-16">
           {row && <Cell row={row} />}
         </td>
       ))}
@@ -97,14 +94,14 @@ function GridTable({
   return (
     <div>
       <h4 className="mt-6 mb-2 font-semibold text-zinc-900 dark:text-white">{title}</h4>
-      <table data-matrix className="border-collapse text-sm">
+      <table data-matrix className="border-collapse text-base sm:text-sm">
         <thead>
           <tr>
             <th scope="col" className={`${sticky} pr-2 text-left align-bottom`}>
               {t('deviceCheck.matrix.format')}
             </th>
             {grid.columns.map((column) => (
-              <th key={column} scope="col" className="text-center align-bottom text-xs sm:text-sm">
+              <th key={column} scope="col" className="text-center align-bottom">
                 {columnHead(column)}
               </th>
             ))}
@@ -127,14 +124,14 @@ function Others({ rows }: { rows: Row[] }) {
       <h4 className="mt-6 mb-2 font-semibold text-zinc-900 dark:text-white">
         {t('deviceCheck.matrix.others')}
       </h4>
-      <ul className="grid gap-x-8 text-sm text-zinc-700 sm:grid-cols-2 dark:text-zinc-300">
+      <ul className="grid gap-x-8 text-base text-zinc-700 sm:grid-cols-2 sm:text-sm dark:text-zinc-300">
         {rows.map((row) => (
           <li
             key={row.clip.name}
             className="flex items-center justify-between gap-3 border-b border-zinc-900/10 py-0.5 dark:border-white/10"
           >
             <span>{clipLabel(row.clip, t)}</span>
-            <span className="text-right">
+            <span className="w-14 flex-none">
               <Cell row={row} />
             </span>
           </li>

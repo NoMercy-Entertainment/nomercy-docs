@@ -27,7 +27,7 @@ export function Facts({ facts }: { facts: DeviceFacts | undefined }) {
     <section aria-labelledby="device-facts">
       <h3 id="device-facts">{t('deviceCheck.facts.title')}</h3>
       {facts && (
-        <dl className="not-prose grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+        <dl className="not-prose grid grid-cols-2 gap-x-4 gap-y-1 text-base sm:grid-cols-4 sm:text-sm">
           {factList(facts).map(([label, value]) => (
             <div key={label}>
               <dt className="text-zinc-500 dark:text-zinc-400">{label}</dt>

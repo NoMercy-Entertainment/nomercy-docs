@@ -9,9 +9,9 @@ import check from './check.svg?raw';
 import circle from './circle.svg?raw';
 import cross from './cross.svg?raw';
 import download from './download.svg?raw';
-import pulse from './pulse.svg?raw';
 import questionMark from './questionMark.svg?raw';
 import shareSquare from './shareSquare.svg?raw';
+import timePaused from './timePaused.svg?raw';
 import volumeMuted from './volumeMuted.svg?raw';
 
 const drawings = {
@@ -20,9 +20,9 @@ const drawings = {
   circle,
   cross,
   download,
-  pulse,
   questionMark,
   shareSquare,
+  timePaused,
   volumeMuted,
 };
 

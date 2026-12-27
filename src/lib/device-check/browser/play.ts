@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { startAllowed } from '../autoplay.ts';
+import { fetchClip } from '../download.ts';
 import { countShown } from '../frames.ts';
-import { downloads } from '../reach.ts';
 import { checkEveryMs, startLimitMs } from '../settings.ts';
 import { playSeconds, type Measurement, type Route } from '../verdict.ts';
 import type { Ear, Listening } from './sound.ts';
@@ -13,6 +13,8 @@ import type { Ear, Listening } from './sound.ts';
 interface Source {
   route: Route;
   failure: () => string;
+  /** The player lost the network while it played. */
+  offline?: () => boolean;
   release: () => void;
 }
 
@@ -34,33 +36,41 @@ async function attachStream(video: HTMLVideoElement, url: string): Promise<Sourc
   const { default: Hls } = await import('hls.js');
   if (!Hls.isSupported()) return undefined;
   let failure = '';
+  let offline = false;
   const hls = new Hls({ maxBufferLength: 6 });
   hls.on(Hls.Events.ERROR, (_event, data) => {
-    if (data.fatal) failure = `${data.details}: ${data.error.message}`;
+    if (!data.fatal) return;
+    offline ||= data.type === Hls.ErrorTypes.NETWORK_ERROR;
+    failure = `${data.details}: ${data.error.message}`;
   });
   hls.loadSource(url);
   hls.attachMedia(video);
   // hls.js takes ManagedMediaSource wherever the browser has it, unless told not to.
   const managed = hls.config.preferManagedMediaSource && 'ManagedMediaSource' in window;
   const route: Route = managed || !('MediaSource' in window) ? 'hls-managed' : 'hls-mse';
-  return { route, failure: () => failure, release: () => hls.destroy() };
+  const release = (): void => hls.destroy();
+  return { route, failure: () => failure, offline: () => offline, release };
 }
 
-function attachFile(video: HTMLVideoElement, url: string): Source {
+function attachFile(video: HTMLVideoElement, url: string, typed: Blob | undefined): Source {
   let failure = '';
   const failed = (): void => {
     failure = `${video.error?.code ?? 0}: ${video.error?.message ?? ''}`;
   };
   video.addEventListener('error', failed);
-  video.src = url;
+  const local = typed && URL.createObjectURL(typed);
+  video.src = local ?? url;
   const route: Route = url.endsWith('.m3u8') ? 'native-hls' : 'file';
-  const release = (): void => video.removeEventListener('error', failed);
+  const release = (): void => {
+    video.removeEventListener('error', failed);
+    if (local) URL.revokeObjectURL(local);
+  };
   return { route, failure: () => failure, release };
 }
 
-async function attach(video: HTMLVideoElement, url: string): Promise<Source> {
+async function attach(video: HTMLVideoElement, url: string, typed?: Blob): Promise<Source> {
   const stream = url.endsWith('.m3u8') ? await attachStream(video, url) : undefined;
-  return stream ?? attachFile(video, url);
+  return stream ?? attachFile(video, url, typed);
 }
 
 /** Runs for `ms`, sampling the sound at every step. */
@@ -160,8 +170,9 @@ function unload(video: HTMLVideoElement): void {
   video.load();
 }
 
-async function marked(url: string, run: Measurement): Promise<Measurement> {
-  return run.error && !(await downloads(url)) ? { ...run, lost: true } : run;
+/** A play that lost the network says nothing about the format. */
+function marked(source: Source, run: Measurement): Measurement {
+  return run.error && source.offline?.() ? { ...run, error: 'network', lost: true } : run;
 }
 
 /** Plays one clip without a sound from the speakers, watches it, and frees the player again. */
@@ -171,7 +182,9 @@ export async function playClip(
   ear: Ear,
   signal: AbortSignal,
 ): Promise<Measurement> {
-  const source = await attach(video, url);
+  const clip = await fetchClip(url, signal);
+  if (clip.reason) return { ...failed(clip.reason), lost: true };
+  const source = await attach(video, url, clip.file);
   let hearing = ear.listen();
   const { route } = source;
   const since = performance.now();
@@ -181,9 +194,9 @@ export async function playClip(
     );
     hearing = started.hearing;
     const startMs = Math.round(performance.now() - since);
-    if (started.problem) return await marked(url, { ...failed(started.problem), route });
+    if (started.problem) return marked(source, { ...failed(started.problem), route });
     const run = await observe(video, hearing, signal);
-    return await marked(url, { ...run, route, startMs, error: source.failure() });
+    return marked(source, { ...run, route, startMs, error: source.failure() });
   } finally {
     hearing?.release();
     source.release();

@@ -18,12 +18,14 @@ function shortClaim(claim: Claim): string {
   return t(`deviceCheck.matrix.short.${claim.answer}`);
 }
 
-/** Before the test: the browser's own answer, in a quiet style. */
+/** An untested clip: the browser's own answer, in a quiet style. */
 function Says({ row }: { row: Row }) {
   const claim = claimWord(row.claim, t);
-  const title = t('deviceCheck.matrix.cellSays', { format: clipLabel(row.clip, t), claim });
+  const says = t('deviceCheck.matrix.cellSays', { format: clipLabel(row.clip, t), claim });
+  const note = differenceSentence(row, t);
+  const title = note ? `${says}. ${note}` : says;
   return (
-    <span title={title} className={`${room} text-xs text-zinc-500 dark:text-zinc-400`}>
+    <span title={title} className={`${room} text-base text-zinc-500 sm:text-sm dark:text-zinc-400`}>
       <span aria-hidden="true">{shortClaim(row.claim)}</span>
       <span className="sr-only">{title}</span>
     </span>
@@ -43,7 +45,7 @@ export function Cell({ row }: { row: Row }) {
       <span className="relative inline-flex">
         <OutcomeIcon outcome={outcome} />
         {difference && (
-          <span className="absolute -top-1.5 -right-3 inline-flex">
+          <span className="absolute top-0 left-full inline-flex">
             <WrongIcon />
           </span>
         )}

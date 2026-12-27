@@ -104,7 +104,16 @@ export function claimWord(claim: Claim, t: Translate): string {
   return t(claim.smooth ? 'deviceCheck.claim.smooth' : 'deviceCheck.claim.notSmooth');
 }
 
+/** Why a clip was not downloaded; an HTTP status stays as the host said it. */
+export function lostReason(error: string, t: Translate): string {
+  if (error === 'timeout') return t('deviceCheck.lost.timeout');
+  return error === 'network' ? t('deviceCheck.lost.network') : error;
+}
+
+/** What a mark alone does not say about a clip. */
 export function differenceSentence(row: Row, t: Translate): string {
+  const run = row.runs?.at(-1);
+  if (run?.lost) return t('deviceCheck.lost.note', { reason: lostReason(run.error, t) });
   const { difference, shownFrames, expectedFrames } = row.verdict;
   if (!difference) return '';
   const counts = { shown: String(shownFrames), expected: String(expectedFrames) };
@@ -165,19 +174,55 @@ function hdrSentence(codecs: HdrCodec[], t: Translate): string {
   return t('deviceCheck.summary.hdr.some', { codecs: joinNames(good, t), problems });
 }
 
-export function summarySentences(summary: Summary, t: Translate): string[] {
-  const sentences = codecSentences(summary, t);
-  if (summary.hdr10.length) sentences.push(hdrSentence(summary.hdr10, t));
-  if (summary.soundUntested) sentences.push(t('deviceCheck.summary.soundUntested'));
-  for (const kind of ['sound', 'containers'] as const) {
+/** A run with gaps speaks of the clips it tested, never of what the device can do. */
+function partialSentences(summary: Summary, t: Translate, tested: number): string[] {
+  const played = summary.codecs.flatMap((reach) => reach.codecs);
+  const many = tested === 1 ? 'one' : 'many';
+  const verb = played.length === 1 ? 'one' : 'many';
+  const params = { count: String(tested), codecs: joinNames(played, t) };
+  const first = played.length
+    ? t(`deviceCheck.summary.partial.${many}.${verb}`, params)
+    : t(`deviceCheck.summary.partial.${many}.none`, params);
+  const missing = summary.missing.map((codec) =>
+    t('deviceCheck.summary.partial.missing', { codec }),
+  );
+  return [first, ...missing];
+}
+
+function uncheckedSentences(summary: Summary, t: Translate): string[] {
+  return summary.unchecked.map(({ part, all }) => {
+    const clips = t(`deviceCheck.summary.unchecked.${all ? 'all' : 'some'}.${part}`);
+    return t('deviceCheck.summary.unchecked', { clips });
+  });
+}
+
+function tallySentences(summary: Summary, t: Translate): string[] {
+  return (['sound', 'containers'] as const).flatMap((kind) => {
     const { plays, total } = summary[kind];
-    const params = { plays: String(plays), total: String(total) };
-    if (total) sentences.push(t(`deviceCheck.summary.${kind}`, params));
-  }
-  const count = summary.differences;
-  if (count === 0) return [...sentences, t('deviceCheck.summary.agree')];
+    const some = summary.unchecked.some((entry) => entry.part === kind);
+    const key = `deviceCheck.summary.${kind}${some ? '.checked' : ''}`;
+    return total ? [t(key, { plays: String(plays), total: String(total) })] : [];
+  });
+}
+
+function differSentences(count: number, t: Translate, partial: boolean): string[] {
+  if (count === 0) return partial ? [] : [t('deviceCheck.summary.agree')];
   const key = count === 1 ? 'deviceCheck.summary.differ.one' : 'deviceCheck.summary.differ.many';
-  return [...sentences, t(key, { count: String(count) })];
+  return [t(key, { count: String(count) })];
+}
+
+/** `partialOf` is the number of clips tested when the run has gaps. */
+export function summarySentences(summary: Summary, t: Translate, partialOf?: number): string[] {
+  const partial = partialOf !== undefined;
+  const reach = partial ? partialSentences(summary, t, partialOf) : codecSentences(summary, t);
+  const hdr = !partial && summary.hdr10.length ? [hdrSentence(summary.hdr10, t)] : [];
+  return [
+    ...reach,
+    ...hdr,
+    ...uncheckedSentences(summary, t),
+    ...tallySentences(summary, t),
+    ...differSentences(summary.differences, t, partial),
+  ];
 }
 
 function reportLine(row: Row, t: Translate): string {

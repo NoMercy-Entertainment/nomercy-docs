@@ -49,7 +49,31 @@ export interface Summary {
   sound: Tally;
   containers: Tally;
   differences: number;
-  soundUntested: boolean;
+  unchecked: Unchecked[];
+}
+
+export type SoundPart = 'video' | 'sound' | 'containers';
+
+export interface Unchecked {
+  part: SoundPart;
+  /** Every tested clip of the part, not only some. */
+  all: boolean;
+}
+
+const soundParts: [SoundPart, Clip['group'][]][] = [
+  ['video', ['video', 'video-old']],
+  ['sound', ['audio', 'container-audio']],
+  ['containers', ['container']],
+];
+
+function uncheckedParts(rows: Row[]): Unchecked[] {
+  return soundParts.flatMap(([part, groups]) => {
+    const mine = rows.filter(
+      (row) => groups.includes(row.clip.group) && row.verdict.outcome !== 'not-tested',
+    );
+    const untested = mine.filter((row) => row.verdict.outcome === 'sound-untested').length;
+    return untested ? [{ part, all: untested === mine.length }] : [];
+  });
 }
 
 /** The picture ran at full speed, whatever became of the sound. */
@@ -137,6 +161,6 @@ export function summarize(rows: Row[]): Summary {
     sound: tally(rows, ['audio', 'container-audio']),
     containers: tally(rows, ['container']),
     differences: rows.filter((row) => row.verdict.difference).length,
-    soundUntested: rows.some((row) => row.verdict.outcome === 'sound-untested'),
+    unchecked: uncheckedParts(rows),
   };
 }

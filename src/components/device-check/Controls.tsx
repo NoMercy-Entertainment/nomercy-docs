@@ -5,6 +5,7 @@
  */
 import { Button } from '@/components/protocol/Button';
 import { selectClips, type RunMode } from '@/lib/device-check/clips';
+import type { MainAction } from '@/lib/device-check/result';
 import { t } from '@/lib/i18n';
 
 import type { Catalog } from './useDeviceCheck';
@@ -20,8 +21,7 @@ interface ControlsProps {
   catalog: Catalog;
   mode: RunMode;
   busy: boolean;
-  /** A run has ended, so saving is now the main action. */
-  again: boolean;
+  action: MainAction;
   onMode: (mode: RunMode) => void;
   onStart: () => void;
   onStop: () => void;
@@ -67,7 +67,7 @@ function Choice({ option, checked, size, onMode }: ChoiceProps) {
 
 function RunButton({
   busy,
-  again,
+  action,
   onStart,
   onStop,
 }: Omit<ControlsProps, 'catalog' | 'mode' | 'onMode'>) {
@@ -78,14 +78,16 @@ function RunButton({
       </Button>
     );
   }
+  // Where saving is the main action, testing again steps back.
+  const quietly = action === 'save';
   return (
     <Button
       type="button"
-      variant={again ? 'outline' : 'filled'}
-      className={again ? buttonSize : `${buttonSize} ${filledText}`}
+      variant={quietly ? 'outline' : 'filled'}
+      className={quietly ? buttonSize : `${buttonSize} ${filledText}`}
       onClick={onStart}
     >
-      {t(again ? 'deviceCheck.again' : 'deviceCheck.start')}
+      {t(action === 'start' ? 'deviceCheck.start' : 'deviceCheck.again')}
     </Button>
   );
 }
@@ -93,7 +95,10 @@ function RunButton({
 export function Controls({ catalog, mode, onMode, ...run }: ControlsProps) {
   return (
     <div className="not-prose my-6 space-y-4">
-      <fieldset disabled={run.busy} className="space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
+      <fieldset
+        disabled={run.busy}
+        className="space-y-2 text-base text-zinc-700 sm:text-sm dark:text-zinc-300"
+      >
         <legend className="mb-2 font-semibold text-zinc-900 dark:text-white">
           {t('deviceCheck.mode.legend')}
         </legend>

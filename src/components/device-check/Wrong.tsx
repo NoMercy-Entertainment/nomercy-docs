@@ -18,7 +18,7 @@ export function Wrong({ rows }: { rows: Row[] }) {
       <h4 className="mt-6 mb-2 font-semibold text-zinc-900 dark:text-white">
         {t('deviceCheck.wrong.title')}
       </h4>
-      <ul className="space-y-1.5 text-sm text-zinc-800 dark:text-zinc-200">
+      <ul className="max-w-[65ch] space-y-1.5 text-base text-zinc-800 sm:text-sm dark:text-zinc-200">
         {sentences.map((sentence) => (
           <li key={sentence} className="flex items-start gap-2">
             <span className="mt-0.5">

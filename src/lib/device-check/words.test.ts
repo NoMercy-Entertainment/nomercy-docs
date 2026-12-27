@@ -6,9 +6,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Clip } from './clips.ts';
-import { clip, translate as t } from './fixtures.ts';
+import { clip, measured, translate as t } from './fixtures.ts';
 import { summarize, type Row, type Summary } from './summary.ts';
-import { clipLabel, plainReport, summarySentences } from './words.ts';
+import { clipLabel, differenceSentence, plainReport, summarySentences } from './words.ts';
 
 const summary: Summary = {
   codecs: [{ codecs: ['H.264', 'HEVC', 'AV1'], size: '4K', fps: 60 }],
@@ -17,8 +17,53 @@ const summary: Summary = {
   sound: { plays: 0, total: 0 },
   containers: { plays: 8, total: 12 },
   differences: 1,
-  soundUntested: false,
+  unchecked: [],
 };
+
+function row(codec: string, group: Clip['group'], outcome: Row['verdict']['outcome']): Row {
+  return {
+    clip: clip({ codec, group }),
+    claim: { answer: 'yes' },
+    verdict: { outcome, difference: undefined, shownFrames: 0, expectedFrames: 0 },
+  };
+}
+
+test('words a partial run as what was tested, never as what the device can do', () => {
+  const rows = [
+    row('h264', 'video', 'plays'),
+    row('hevc', 'video', 'plays'),
+    row('av1', 'video', 'fails'),
+  ];
+  assert.deepEqual(summarySentences(summarize(rows), t, rows.length), [
+    'Of the 3 clips tested, H.264 and HEVC play.',
+    'AV1 did not play.',
+  ]);
+});
+
+test('names the one clip of a partial run in the singular', () => {
+  const rows = [row('h264', 'video', 'plays')];
+  assert.deepEqual(summarySentences(summarize(rows), t, 1), [
+    'Only 1 clip was tested: H.264 plays.',
+  ]);
+});
+
+test('says which part had its sound checked', () => {
+  const rows = [
+    row('h264', 'video', 'sound-untested'),
+    row('aac-lc', 'audio', 'plays'),
+    row('mp3', 'audio', 'no-sound'),
+  ];
+  const sentences = summarySentences(summarize(rows), t);
+  assert.ok(sentences.includes('Sound was not checked in the video clips.'));
+  assert.ok(sentences.includes('1 of 2 sound clips play.'));
+});
+
+test('does not count unchecked sound clips as if they were', () => {
+  const rows = [row('aac-lc', 'audio', 'plays'), row('mp3', 'audio', 'sound-untested')];
+  const sentences = summarySentences(summarize(rows), t);
+  assert.ok(sentences.includes('Sound was not checked in some sound clips.'));
+  assert.ok(sentences.includes('1 of 1 sound clips with checked sound play.'));
+});
 
 function hdr(codec: string, size: string, outcome: Row['verdict']['outcome']): Row {
   const over: Partial<Clip> = { codec, size, fps: 30, hdr: 'hdr10' };
@@ -66,6 +111,14 @@ test('writes the result in words', () => {
     '8 of 12 file types play.',
     'In 1 test the browser says something else than what happened.',
   ]);
+});
+
+test('gives the reason of a clip that was not downloaded', () => {
+  const lost: Row = {
+    ...row('h264', 'video', 'not-tested'),
+    runs: [measured({ error: 'HTTP 429', lost: true })],
+  };
+  assert.equal(differenceSentence(lost, t), 'Not downloaded: HTTP 429.');
 });
 
 test('names a clip by format, size and frame rate', () => {
